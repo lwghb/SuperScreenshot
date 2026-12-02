@@ -65,6 +65,56 @@ final class ScreenshotTranslationTests: XCTestCase {
         XCTAssertEqual(paragraphs[1].bounds.height, 0.06, accuracy: 0.0001)
     }
 
+    func testTranslationKeepsGrayTextAndMatchingRedGreenAndBlueSpans() async throws {
+        try await MainActor.run {
+            let width = 600
+            let height = 100
+            let context = try XCTUnwrap(CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.setFillColor(NSColor(srgbRed: 0.10, green: 0.10, blue: 0.10, alpha: 1).cgColor)
+            context.fill(CGRect(x: 0, y: 0, width: width, height: height))
+            let gray = NSColor(srgbRed: 0.58, green: 0.58, blue: 0.58, alpha: 1)
+            let green = NSColor(srgbRed: 0.20, green: 0.82, blue: 0.32, alpha: 1)
+            let red = NSColor(srgbRed: 0.94, green: 0.17, blue: 0.28, alpha: 1)
+            let blue = NSColor(srgbRed: 0.30, green: 0.59, blue: 0.93, alpha: 1)
+            func draw(_ x: Int, _ width: Int, color: NSColor) {
+                context.setFillColor(color.cgColor)
+                context.fill(CGRect(x: x, y: 40, width: width, height: 22))
+            }
+            draw(20, 370, color: gray)
+            draw(410, 42, color: green)
+            draw(462, 34, color: red)
+            draw(506, 75, color: blue)
+            let line = ScreenshotTranslationLine(
+                text: "Updated source +16 −2 file.swift", bounds: CGRect(x: 0.025, y: 0.36, width: 0.95, height: 0.30),
+                tokens: [
+                    .init(text: "+16", bounds: CGRect(x: 410.0 / 600, y: 0.4, width: 42.0 / 600, height: 0.22)),
+                    .init(text: "−2", bounds: CGRect(x: 462.0 / 600, y: 0.4, width: 34.0 / 600, height: 0.22)),
+                    .init(text: "file.swift", bounds: CGRect(x: 506.0 / 600, y: 0.4, width: 75.0 / 600, height: 0.22)),
+                ]
+            )
+            let result = try ScreenshotTranslation.render(
+                image: XCTUnwrap(context.makeImage()), lines: [line], translations: ["已更新 file.swift +16 -2"]
+            )
+            let bytes = try XCTUnwrap(result.dataProvider?.data) as Data
+            XCTAssertEqual(result.bitsPerPixel, 32)
+            for expected in [gray, green, red, blue] {
+                let hasColor = (34..<66).contains { y in
+                    (15..<585).contains { x in
+                        let pixel = y * result.bytesPerRow + x * 4
+                        return abs(Double(bytes[pixel]) / 255 - expected.redComponent) < 0.06
+                            && abs(Double(bytes[pixel + 1]) / 255 - expected.greenComponent) < 0.06
+                            && abs(Double(bytes[pixel + 2]) / 255 - expected.blueComponent) < 0.06
+                    }
+                }
+                XCTAssertTrue(hasColor, "Expected translated glyphs to retain \(expected)")
+            }
+        }
+    }
+
     func testShortAndLongTranslationsFillTheOriginalParagraphHeight() async throws {
         try await MainActor.run {
             let context = try XCTUnwrap(CGContext(

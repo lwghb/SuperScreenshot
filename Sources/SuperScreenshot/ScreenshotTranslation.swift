@@ -152,14 +152,21 @@ enum ScreenshotTranslationError: LocalizedError {
 }
 
 struct ScreenshotTranslationLine: Sendable {
+    struct Token: Sendable {
+        let text: String
+        let bounds: CGRect
+    }
+
     let text: String
     let bounds: CGRect
     let lineHeight: CGFloat
+    let tokens: [Token]
 
-    init(text: String, bounds: CGRect, lineHeight: CGFloat? = nil) {
+    init(text: String, bounds: CGRect, lineHeight: CGFloat? = nil, tokens: [Token] = []) {
         self.text = text
         self.bounds = bounds
         self.lineHeight = lineHeight ?? bounds.height
+        self.tokens = tokens
     }
 }
 
@@ -178,7 +185,15 @@ enum ScreenshotTranslation {
             let lines = (request.results ?? []).compactMap { observation -> ScreenshotTranslationLine? in
                 guard let candidate = observation.topCandidates(1).first,
                       !candidate.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-                return ScreenshotTranslationLine(text: candidate.string, bounds: observation.boundingBox)
+                let text = candidate.string
+                let tokens = text.split(whereSeparator: \.isWhitespace).compactMap { word -> ScreenshotTranslationLine.Token? in
+                    let trimmed = word.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?()[]{}<>“”‘’。，；：！？、"))
+                    guard !trimmed.isEmpty,
+                          let range = word.range(of: trimmed),
+                          let box = try? candidate.boundingBox(for: range) else { return nil }
+                    return .init(text: trimmed, bounds: box.boundingBox)
+                }
+                return ScreenshotTranslationLine(text: text, bounds: observation.boundingBox, tokens: tokens)
             }
             guard !lines.isEmpty else { throw ScreenshotTranslationError.noText }
             return paragraphs(from: lines)
@@ -215,7 +230,8 @@ enum ScreenshotTranslation {
             return ScreenshotTranslationLine(
                 text: group.map(\.text).joined(separator: " "),
                 bounds: bounds,
-                lineHeight: heights[heights.count / 2]
+                lineHeight: heights[heights.count / 2],
+                tokens: group.flatMap(\.tokens)
             )
         }
     }
@@ -285,11 +301,13 @@ enum ScreenshotTranslation {
               let context = CGContext(
                 data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                bitmapInfo: CGBitmapInfo.byteOrder32Big.rawValue | CGImageAlphaInfo.premultipliedLast.rawValue
               ) else { throw ScreenshotTranslationError.invalidImage }
         let frame = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         context.draw(image, in: frame)
-        let original = NSBitmapImageRep(cgImage: image)
+        guard let original = ScreenshotTranslationPixels(context: context) else {
+            throw ScreenshotTranslationError.invalidImage
+        }
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
@@ -304,12 +322,16 @@ enum ScreenshotTranslation {
             rect.fill()
             let brightness = 0.2126 * background.redComponent + 0.7152 * background.greenComponent
                 + 0.0722 * background.blueComponent
+            let contrastColor = NSColor(srgbRed: brightness > 0.53 ? 0 : 1,
+                                        green: brightness > 0.53 ? 0 : 1,
+                                        blue: brightness > 0.53 ? 0 : 1, alpha: 1)
+            let foreground = textColor(in: rect, image: original, background: background) ?? contrastColor
             let string = translation as NSString
             let paragraph = NSMutableParagraphStyle()
             paragraph.alignment = .natural
             paragraph.lineBreakMode = .byWordWrapping
             var attributes: [NSAttributedString.Key: Any] = [
-                .foregroundColor: brightness > 0.53 ? NSColor.black : NSColor.white,
+                .foregroundColor: foreground,
                 .paragraphStyle: paragraph,
             ]
             let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
@@ -349,11 +371,73 @@ enum ScreenshotTranslation {
             )
             context.saveGState()
             context.clip(to: rect)
-            string.draw(with: textRect, options: options, attributes: attributes)
+            let attributed = NSMutableAttributedString(string: translation, attributes: attributes)
+            applyAccentColors(to: attributed, source: line, image: original, background: background, foreground: foreground)
+            attributed.draw(with: textRect, options: options)
             context.restoreGState()
         }
         guard let result = context.makeImage() else { throw ScreenshotTranslationError.invalidImage }
         return result
+    }
+
+    private static func applyAccentColors(
+        to text: NSMutableAttributedString, source: ScreenshotTranslationLine,
+        image: ScreenshotTranslationPixels, background: NSColor, foreground: NSColor
+    ) {
+        let normalized = text.string.replacingOccurrences(of: "−", with: "-")
+        let foregroundRGB = rgb(foreground)
+        let tokens = Dictionary(grouping: source.tokens, by: { $0.text.replacingOccurrences(of: "−", with: "-") })
+        let frame = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        for (word, occurrences) in tokens {
+            guard occurrences.count == 1,
+                  let match = normalized.range(of: word, options: .literal),
+                  normalized.range(of: word, options: .literal, range: match.upperBound..<normalized.endIndex) == nil,
+                  !(match.lowerBound > normalized.startIndex && word.first?.isASCII == true
+                    && normalized[normalized.index(before: match.lowerBound)].isASCIIAlphanumeric),
+                  !(match.upperBound < normalized.endIndex && word.last?.isASCII == true
+                    && normalized[match.upperBound].isASCIIAlphanumeric) else { continue }
+            let rect = VNImageRectForNormalizedRect(occurrences[0].bounds, image.width, image.height)
+                .integral.intersection(frame)
+            guard let color = textColor(in: rect, image: image, background: background),
+                  channelDistance(rgb(color), foregroundRGB) >= 0.16 else { continue }
+            text.addAttribute(.foregroundColor, value: color, range: NSRange(match, in: normalized))
+        }
+    }
+
+    private static func textColor(in rect: CGRect, image: ScreenshotTranslationPixels, background: NSColor) -> NSColor? {
+        guard !rect.isNull, rect.width >= 2, rect.height >= 2 else { return nil }
+        let bg = rgb(background)
+        let step = max(1, Int(sqrt(rect.width * rect.height / 4000)))
+        var buckets: [Int: (weight: Double, sum: SIMD3<Double>)] = [:]
+        for y in stride(from: image.height - Int(rect.maxY), to: image.height - Int(rect.minY), by: step) {
+            for x in stride(from: Int(rect.minX), to: Int(rect.maxX), by: step) {
+                guard let color = image.colorAt(x: x, y: y) else { continue }
+                let contrast = channelDistance(color, bg)
+                guard contrast >= 0.10 else { continue }
+                let bin = Int(color.x * 15) * 256 + Int(color.y * 15) * 16 + Int(color.z * 15)
+                let weight = contrast * contrast
+                var bucket = buckets[bin, default: (0, .zero)]
+                bucket.weight += weight
+                bucket.sum += color * weight
+                buckets[bin] = bucket
+            }
+        }
+        guard let winner = buckets.max(by: { $0.value.weight < $1.value.weight })?.value else { return nil }
+        let color = winner.sum / winner.weight
+        return NSColor(srgbRed: color.x, green: color.y, blue: color.z, alpha: 1)
+    }
+
+    private static func rgb(_ color: NSColor) -> SIMD3<Double> {
+        guard let color = color.usingColorSpace(.sRGB) else { return .zero }
+        return SIMD3(
+            min(1, max(0, color.redComponent)),
+            min(1, max(0, color.greenComponent)),
+            min(1, max(0, color.blueComponent))
+        )
+    }
+
+    private static func channelDistance(_ lhs: SIMD3<Double>, _ rhs: SIMD3<Double>) -> Double {
+        max(abs(lhs.x - rhs.x), abs(lhs.y - rhs.y), abs(lhs.z - rhs.z))
     }
 
     private static func largestFittingValue(
@@ -373,25 +457,48 @@ enum ScreenshotTranslation {
         return lower
     }
 
-    private static func backgroundColor(for rect: CGRect, in image: NSBitmapImageRep) -> NSColor {
+    private static func backgroundColor(for rect: CGRect, in image: ScreenshotTranslationPixels) -> NSColor {
         let left = max(0, Int(rect.minX) - 2)
-        let right = min(image.pixelsWide - 1, Int(rect.maxX) + 1)
-        let top = max(0, image.pixelsHigh - Int(rect.maxY) - 2)
-        let bottom = min(image.pixelsHigh - 1, image.pixelsHigh - Int(rect.minY) + 1)
+        let right = min(image.width - 1, Int(rect.maxX) + 1)
+        let top = max(0, image.height - Int(rect.maxY) - 2)
+        let bottom = min(image.height - 1, image.height - Int(rect.minY) + 1)
         let center = (left + right) / 2
         let middle = (top + bottom) / 2
         let samples = [
             (left, top), (center, top), (right, top), (left, middle),
             (right, middle), (left, bottom), (center, bottom), (right, bottom),
-        ]
-            .compactMap { image.colorAt(x: $0.0, y: $0.1)?.usingColorSpace(.sRGB) }
-        guard !samples.isEmpty else { return .white }
-        let sorted = samples.sorted {
-            $0.redComponent + $0.greenComponent + $0.blueComponent <
-                $1.redComponent + $1.greenComponent + $1.blueComponent
-        }
-        return sorted[sorted.count / 2].withAlphaComponent(1)
+        ].compactMap { image.colorAt(x: $0.0, y: $0.1) }
+        guard !samples.isEmpty else { return NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1) }
+        let sorted = samples.sorted { $0.sum() < $1.sum() }
+        let color = sorted[sorted.count / 2]
+        return NSColor(srgbRed: color.x, green: color.y, blue: color.z, alpha: 1)
     }
+}
+
+private struct ScreenshotTranslationPixels {
+    let width: Int
+    let height: Int
+    let bytesPerRow: Int
+    let bytes: Data
+
+    init?(context: CGContext) {
+        guard let data = context.data else { return nil }
+        width = context.width
+        height = context.height
+        bytesPerRow = context.bytesPerRow
+        bytes = Data(bytes: data, count: bytesPerRow * height)
+    }
+
+    func colorAt(x: Int, y: Int) -> SIMD3<Double>? {
+        let offset = y * bytesPerRow + x * 4
+        let alpha = Double(bytes[offset + 3])
+        guard alpha > 0 else { return nil }
+        return SIMD3(Double(bytes[offset]), Double(bytes[offset + 1]), Double(bytes[offset + 2])) / alpha
+    }
+}
+
+private extension Character {
+    var isASCIIAlphanumeric: Bool { isASCII && (isLetter || isNumber) }
 }
 
 private final class RejectTranslationRedirects: NSObject, URLSessionTaskDelegate {
