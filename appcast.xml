@@ -6,6 +6,21 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>SuperScreenshot</title>
         <item>
+            <title>2.0.101</title>
+            <pubDate>Wed, 02 Dec 2026 22:51:26 +0800</pubDate>
+            <link>https://github.com/lwghb/SuperScreenshot</link>
+            <sparkle:version>308</sparkle:version>
+            <sparkle:shortVersionString>2.0.101</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[截图工具栏新增原位翻译，译文按原段落自动调整字号、换行和行距。可切换原图与译图，保留标注，点击「完成」复制当前版本。
+
+菜单栏的翻译设置支持英中互换、自动识别原文和目标语言选择，以及 DeepSeek、OpenAI（ChatGPT）和 Gemini 模型预设。模型地址、名称和密钥可用 ⌘V 粘贴。
+
+翻译进度新增发光动效、识别区块计数和取消入口，并支持系统「减少动态效果」设置。
+]]></description>
+            <enclosure url="https://github.com/lwghb/SuperScreenshot/releases/download/v2.0.101/SuperScreenshot-v2.0.101-Universal.zip" length="3469864" type="application/octet-stream" sparkle:edSignature="eAPTKan5M8idmbBDClcmpOxZwKWpLqJlCwzU+Q2bX7XlIi34P3jGrihglxrOMQVzC3bn68WYStbdspM6GlWCDg=="/>
+        </item>
+        <item>
             <title>2.0.96</title>
             <pubDate>Mon, 23 Nov 2026 16:42:51 +0800</pubDate>
             <link>https://github.com/lwghb/SuperScreenshot</link>
@@ -62,6 +77,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: oG/Cd5m63MFfQW4ZHBKq9vFsdA5qGuxDTI7X+zHBDj7n2DjMPRx+V6bSzEfOyMBKWDDH/FcQjXyYN+eXr2xFAw==
-length: 4988
+edSignature: XEa5Ni8FCVsreziK92QS600BpYBPoNyzOZibrHZOG7lB1VVY/KvBZCpf3U/zDuyMYspD6nuag66q2ELEhElECA==
+length: 6262
 -->
