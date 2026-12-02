@@ -6,6 +6,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>SuperScreenshot</title>
         <item>
+            <title>2.0.102</title>
+            <pubDate>Wed, 02 Dec 2026 23:00:33 +0800</pubDate>
+            <link>https://github.com/lwghb/SuperScreenshot</link>
+            <sparkle:version>309</sparkle:version>
+            <sparkle:shortVersionString>2.0.102</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[截图翻译会沿用原段落的主要字色，保留灰色状态文字等样式。能在译文中唯一匹配的红绿数字、蓝色文件名等强调色会分别还原。遇到无法对应的彩色片段时使用段落主色。
+]]></description>
+            <enclosure url="https://github.com/lwghb/SuperScreenshot/releases/download/v2.0.102/SuperScreenshot-v2.0.102-Universal.zip" length="3491326" type="application/octet-stream" sparkle:edSignature="vGvNBxPMXw57ixv81/pGSaaL6W9Q+Qw3vYeCaKNtHYOlwcRbfi/b7HfnUqNwIMBWpEY7/CrdOf3fWxrHH0TeCg=="/>
+        </item>
+        <item>
             <title>2.0.101</title>
             <pubDate>Wed, 02 Dec 2026 22:51:26 +0800</pubDate>
             <link>https://github.com/lwghb/SuperScreenshot</link>
@@ -77,6 +88,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: XEa5Ni8FCVsreziK92QS600BpYBPoNyzOZibrHZOG7lB1VVY/KvBZCpf3U/zDuyMYspD6nuag66q2ELEhElECA==
-length: 6262
+edSignature: EK/00wP4TLOXhOPSVKGI6F9UHVNkSRujjjZC87C/mQX9eGmyxOzX8k7BtQYeNg9iYXBlldcGmzTN6LLeHfQxBw==
+length: 7271
 -->
