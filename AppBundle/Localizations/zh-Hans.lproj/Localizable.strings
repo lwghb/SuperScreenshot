@@ -73,3 +73,5 @@
 "Auto-detect" = "自动识别";
 "API provider" = "服务商";
 "Custom endpoint" = "自定义地址";
+"AI is refining the translation…" = "AI 正在推敲译文…";
+"%lld text blocks recognized" = "已识别 %lld 个文字区块";

@@ -18,7 +18,7 @@
 
 ### 截图翻译
 
-`DirectAnnotationController` 从当前选区发起 Vision OCR，然后通过 SwiftUI 进度窗口调用系统 Translation 或自定义模型。合成保留原图尺寸，根据 OCR 行的间距、对齐和字号合并连续文本，按段翻译后在各段像素区域内重新换行。设置窗口按 SwiftUI 内容的理想高度调整 AppKit 面板。`ScreenshotTranslationProvider` 集中维护三个服务商的地址和默认模型，设置界面切换地址时加载对应的钥匙串项。画布通过 `replaceImage` 切换底图，共用现有标注和剪贴板渲染。选区变化或编辑器关闭时取消翻译并清理状态。
+`DirectAnnotationController` 从当前选区发起 Vision OCR，然后通过 SwiftUI 进度窗口调用系统 Translation 或自定义模型。合成保留原图尺寸，根据 OCR 行的间距、对齐和字号合并连续文本，按段翻译后在各段像素区域内测量字体和行距，使用可容纳的最大字号并将译文垂直居中。进度窗口用 SwiftUI 时间轴驱动光环、呼吸光晕和轨道光点。系统减少动态效果时使用静态样式。设置窗口按 SwiftUI 内容的理想高度调整 AppKit 面板。`ScreenshotTranslationProvider` 集中维护三个服务商的地址和默认模型，设置界面切换地址时加载对应的钥匙串项。画布通过 `replaceImage` 切换底图，共用现有标注和剪贴板渲染。选区变化或编辑器关闭时取消翻译并清理状态。
 
 ### 长截图
 

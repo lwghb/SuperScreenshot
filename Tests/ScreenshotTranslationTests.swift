@@ -65,6 +65,40 @@ final class ScreenshotTranslationTests: XCTestCase {
         XCTAssertEqual(paragraphs[1].bounds.height, 0.06, accuracy: 0.0001)
     }
 
+    func testShortAndLongTranslationsFillTheOriginalParagraphHeight() async throws {
+        try await MainActor.run {
+            let context = try XCTUnwrap(CGContext(
+                data: nil, width: 500, height: 250, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ))
+            context.setFillColor(NSColor.white.cgColor)
+            context.fill(CGRect(x: 0, y: 0, width: 500, height: 250))
+            let original = try XCTUnwrap(context.makeImage())
+            let line = ScreenshotTranslationLine(
+                text: "Original five-line paragraph",
+                bounds: CGRect(x: 0.10, y: 0.20, width: 0.78, height: 0.56),
+                lineHeight: 0.072
+            )
+            let short = "译文会按原段落的宽度自动换行，并适当放大字号，尽量利用整段可用空间。"
+            let long = String(repeating: short, count: 4)
+            for translation in [short, long] {
+                let result = try ScreenshotTranslation.render(image: original, lines: [line], translations: [translation])
+                let bitmap = NSBitmapImageRep(cgImage: result)
+                let occupiedRows = (30..<225).filter { y in
+                    (0..<500).contains { x in
+                        guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { return false }
+                        return color.redComponent < 0.4
+                    }
+                }
+                let first = try XCTUnwrap(occupiedRows.first)
+                let last = try XCTUnwrap(occupiedRows.last)
+                XCTAssertGreaterThanOrEqual(last - first, 105, "Glyphs should occupy at least 75% of the paragraph height")
+                XCTAssertGreaterThanOrEqual(first, 59, "Translation should stay in the paragraph")
+                XCTAssertLessThanOrEqual(last, 200, "Translation should stay in the paragraph")
+            }
+        }
+    }
+
     func testTranslatedTextOnlyChangesItsRecognitionRegion() async throws {
         try await MainActor.run {
             let context = try XCTUnwrap(CGContext(

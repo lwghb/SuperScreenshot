@@ -127,3 +127,5 @@
 "Auto-detect" = "自動検出";
 "API provider" = "サービス";
 "Custom endpoint" = "カスタムエンドポイント";
+"AI is refining the translation…" = "AI が訳文を整えています…";
+"%lld text blocks recognized" = "%lld 個のテキストブロックを認識済み";

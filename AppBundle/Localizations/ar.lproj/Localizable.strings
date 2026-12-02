@@ -127,3 +127,5 @@
 "Auto-detect" = "اكتشاف تلقائي";
 "API provider" = "المزوّد";
 "Custom endpoint" = "عنوان مخصص";
+"AI is refining the translation…" = "يعمل الذكاء الاصطناعي على صياغة الترجمة…";
+"%lld text blocks recognized" = "تم التعرّف على %lld مقطع نصي";

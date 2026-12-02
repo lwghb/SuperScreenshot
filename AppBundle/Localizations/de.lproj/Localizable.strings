@@ -127,3 +127,5 @@
 "Auto-detect" = "Automatisch";
 "API provider" = "Anbieter";
 "Custom endpoint" = "Eigener Endpunkt";
+"AI is refining the translation…" = "KI arbeitet an der Übersetzung …";
+"%lld text blocks recognized" = "%lld Textbereiche erkannt";

@@ -313,27 +313,64 @@ enum ScreenshotTranslation {
                 .paragraphStyle: paragraph,
             ]
             let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
-            var low: CGFloat = 1
-            var high = max(low, line.lineHeight * CGFloat(image.height) * 0.90)
             let available = CGSize(width: rect.width, height: .greatestFiniteMagnitude)
-            for _ in 0..<9 {
-                let candidate = (low + high) / 2
-                attributes[.font] = NSFont.systemFont(ofSize: candidate)
-                let measured = string.boundingRect(with: available, options: options, attributes: attributes)
-                if measured.height <= rect.height && measured.width <= rect.width {
-                    low = candidate
-                } else {
-                    high = candidate
+            func measure() -> CGRect {
+                string.boundingRect(with: available, options: options, attributes: attributes)
+            }
+            func fits() -> Bool {
+                let measured = measure()
+                return measured.height <= rect.height && measured.width <= rect.width
+            }
+
+            // Shorter translations can grow into the space vacated by wrapped source lines.
+            let fontSize = largestFittingValue(in: 1...rect.height) { size in
+                attributes[.font] = NSFont.systemFont(ofSize: size)
+                return fits()
+            }
+            let font = NSFont.systemFont(ofSize: fontSize)
+            attributes[.font] = font
+
+            let height = measure().height
+            let singleLineHeight = ceil(NSLayoutManager().defaultLineHeight(for: font))
+            let sourceLineHeight = line.lineHeight * CGFloat(image.height)
+            let spareHeight = max(0, rect.height - height)
+            let maximumSpacing = min(spareHeight, min(sourceLineHeight, fontSize) * 0.4)
+            if height > 1.5 * singleLineHeight, maximumSpacing > 1 {
+                paragraph.lineSpacing = largestFittingValue(in: 0...maximumSpacing) { spacing in
+                    paragraph.lineSpacing = spacing
+                    return fits()
                 }
             }
-            attributes[.font] = NSFont.systemFont(ofSize: low)
+
+            let textHeight = min(rect.height, ceil(measure().height))
+            let textRect = CGRect(
+                x: rect.minX, y: rect.minY + floor((rect.height - textHeight) / 2),
+                width: rect.width, height: textHeight
+            )
             context.saveGState()
             context.clip(to: rect)
-            string.draw(with: rect, options: options, attributes: attributes)
+            string.draw(with: textRect, options: options, attributes: attributes)
             context.restoreGState()
         }
         guard let result = context.makeImage() else { throw ScreenshotTranslationError.invalidImage }
         return result
+    }
+
+    private static func largestFittingValue(
+        in range: ClosedRange<CGFloat>, fits: (CGFloat) -> Bool
+    ) -> CGFloat {
+        if fits(range.upperBound) { return range.upperBound }
+        var lower = range.lowerBound
+        var upper = range.upperBound
+        while upper - lower > 0.125 {
+            let candidate = (lower + upper) / 2
+            if fits(candidate) {
+                lower = candidate
+            } else {
+                upper = candidate
+            }
+        }
+        return lower
     }
 
     private static func backgroundColor(for rect: CGRect, in image: NSBitmapImageRep) -> NSColor {
