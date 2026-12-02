@@ -125,3 +125,5 @@
 "EN → ZH" = "영어 → 중국어";
 "ZH → EN" = "중국어 → 영어";
 "Auto-detect" = "자동 감지";
+"API provider" = "서비스";
+"Custom endpoint" = "사용자 지정 엔드포인트";

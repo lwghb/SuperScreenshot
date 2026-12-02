@@ -32,7 +32,7 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 
 使用画笔时，按下并拖动即可画任意线条；切换箭头工具可选中和移动已有笔画，撤销按整笔处理。
 
-选区完成后点击“翻译”，译文会在原文段落的位置重新排版。点击“原图”或“译图”切换，点击“完成”复制当前版本。右击菜单栏图标打开“翻译设置”，可交换中英文方向、自动识别原文并选择目标语言，或配置兼容 Chat Completions 的自定义模型。自定义模型只接收识别到的文字，系统翻译在本机运行。
+选区完成后点击“翻译”，译文会在原文段落的位置重新排版。点击“原图”或“译图”切换，点击“完成”复制当前版本。右击菜单栏图标打开“翻译设置”，可交换中英文方向、自动识别原文并选择目标语言，或配置兼容 Chat Completions 的自定义模型。选择 DeepSeek、OpenAI（ChatGPT）或 Gemini 会自动填入 API 地址和模型名称，也可以手动填写。自定义模型只接收识别到的文字，系统翻译在本机运行。
 
 ### 系统要求
 
@@ -72,7 +72,7 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 - Built-in secure update checks
 - In-place screenshot translation with original and translated previews
 
-Right-click the menu bar icon to open **Translation Settings**. Choose English to Chinese, Chinese to English, or automatic source detection with a target language. System translation runs locally. An optional Chat Completions-compatible model receives the recognized text. **Done** copies the view currently displayed.
+Right-click the menu bar icon to open **Translation Settings**. Choose English to Chinese, Chinese to English, or automatic source detection with a target language. System translation runs locally. Choose the DeepSeek, OpenAI (ChatGPT), or Gemini preset to fill in the API endpoint and model, or enter them manually. A Chat Completions-compatible model receives the recognized text. **Done** copies the view currently displayed.
 
 ### Requirements
 

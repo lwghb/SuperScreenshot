@@ -22,6 +22,29 @@ enum ScreenshotTranslationDirection: String {
     }
 }
 
+enum ScreenshotTranslationProvider: CaseIterable {
+    case deepSeek, openAI, gemini
+
+    var name: String {
+        switch self {
+        case .deepSeek: "DeepSeek"
+        case .openAI: "OpenAI (ChatGPT)"
+        case .gemini: "Gemini"
+        }
+    }
+
+    var configuration: (endpoint: String, model: String) {
+        switch self {
+        case .deepSeek:
+            ("https://api.deepseek.com/chat/completions", "deepseek-flash")
+        case .openAI:
+            ("https://api.openai.com/v1/chat/completions", "gpt-5.4-mini")
+        case .gemini:
+            ("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.1-flash-lite")
+        }
+    }
+}
+
 struct ScreenshotTranslationPreferences {
     static let supportedTargets = [
         "zh-Hans", "zh-Hant", "en", "ja", "ko", "fr", "de", "es",
@@ -48,6 +71,12 @@ struct ScreenshotTranslationPreferences {
         defaults.set(usesModel, forKey: "translation.usesModel")
         defaults.set(endpoint, forKey: "translation.endpoint")
         defaults.set(model, forKey: "translation.model")
+    }
+
+    mutating func apply(_ provider: ScreenshotTranslationProvider) {
+        let configuration = provider.configuration
+        endpoint = configuration.endpoint
+        model = configuration.model
     }
 
     func modelURL() throws -> URL {

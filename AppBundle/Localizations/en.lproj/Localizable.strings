@@ -125,3 +125,5 @@
 "EN → ZH" = "EN → ZH";
 "ZH → EN" = "ZH → EN";
 "Auto-detect" = "Auto-detect";
+"API provider" = "API provider";
+"Custom endpoint" = "Custom endpoint";

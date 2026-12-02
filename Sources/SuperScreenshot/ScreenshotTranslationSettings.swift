@@ -70,6 +70,7 @@ private struct ScreenshotTranslationSettingsView: View {
     static let width: CGFloat = 440
 
     @State private var preferences = ScreenshotTranslationPreferences()
+    @State private var provider: ScreenshotTranslationProvider?
     @State private var key = ""
     @State private var keyWasLoaded = false
     @State private var errorMessage: String?
@@ -113,8 +114,17 @@ private struct ScreenshotTranslationSettingsView: View {
                 .labelsHidden()
 
                 if preferences.usesModel {
+                    field("API provider") {
+                        Picker(L("API provider"), selection: providerSelection) {
+                            Text(L("Custom endpoint")).tag(nil as ScreenshotTranslationProvider?)
+                            ForEach(ScreenshotTranslationProvider.allCases, id: \.self) { provider in
+                                Text(provider.name).tag(Optional(provider))
+                            }
+                        }
+                        .labelsHidden()
+                    }
                     field("API endpoint") {
-                        TextField(L("API endpoint"), text: $preferences.endpoint,
+                        TextField(L("API endpoint"), text: editableEndpoint,
                                   prompt: Text("https://example.com/v1/chat/completions"))
                     }
                     field("Model name") {
@@ -159,8 +169,10 @@ private struct ScreenshotTranslationSettingsView: View {
         .onPreferenceChange(SettingsHeight.self) { height in
             Task { @MainActor in resize(height) }
         }
-        .task { loadKey() }
-        .onChange(of: preferences.endpoint) { _ in loadKey() }
+        .task {
+            provider = inferredProvider
+            loadKey()
+        }
         .onChange(of: preferences.usesModel) { _ in
             errorMessage = nil
             loadKey()
@@ -176,6 +188,33 @@ private struct ScreenshotTranslationSettingsView: View {
             Text(L(key)).frame(width: 110, alignment: .leading)
             content().frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var providerSelection: Binding<ScreenshotTranslationProvider?> {
+        Binding(get: { provider }, set: { selection in
+            provider = selection
+            guard let selection else { return }
+            let previousEndpoint = preferences.endpoint
+            preferences.apply(selection)
+            errorMessage = nil
+            if preferences.endpoint != previousEndpoint {
+                loadKey()
+            }
+        })
+    }
+
+    private var editableEndpoint: Binding<String> {
+        Binding(get: { preferences.endpoint }, set: { endpoint in
+            guard endpoint != preferences.endpoint else { return }
+            preferences.endpoint = endpoint
+            provider = inferredProvider
+            loadKey()
+        })
+    }
+
+    private var inferredProvider: ScreenshotTranslationProvider? {
+        let endpoint = preferences.endpoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        return ScreenshotTranslationProvider.allCases.first { $0.configuration.endpoint == endpoint }
     }
 
     private func loadKey() {

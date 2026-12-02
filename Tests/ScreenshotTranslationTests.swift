@@ -3,6 +3,22 @@ import XCTest
 @testable import SuperScreenshot
 
 final class ScreenshotTranslationTests: XCTestCase {
+    func testProviderPresetsFillTheCompleteEndpointAndDefaultModel() throws {
+        let expected: [(ScreenshotTranslationProvider, String, String)] = [
+            (.deepSeek, "https://api.deepseek.com/chat/completions", "deepseek-flash"),
+            (.openAI, "https://api.openai.com/v1/chat/completions", "gpt-5.4-mini"),
+            (.gemini, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "gemini-3.1-flash-lite"),
+        ]
+        var preferences = ScreenshotTranslationPreferences()
+        preferences.endpoint = "https://example.com/v1/chat/completions"
+        preferences.model = "custom-model"
+        for (provider, endpoint, model) in expected {
+            preferences.apply(provider)
+            XCTAssertEqual(try preferences.modelURL().absoluteString, endpoint)
+            XCTAssertEqual(preferences.model, model)
+        }
+    }
+
     func testSettingsPanelRoutesCommandVToTheFocusedEditor() async throws {
         try await MainActor.run {
             _ = NSApplication.shared

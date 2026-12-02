@@ -125,3 +125,5 @@
 "EN → ZH" = "英譯中";
 "ZH → EN" = "中譯英";
 "Auto-detect" = "自動辨識";
+"API provider" = "服務商";
+"Custom endpoint" = "自訂位址";
