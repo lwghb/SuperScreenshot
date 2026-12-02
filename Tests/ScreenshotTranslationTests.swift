@@ -3,6 +3,52 @@ import XCTest
 @testable import SuperScreenshot
 
 final class ScreenshotTranslationTests: XCTestCase {
+    func testSettingsPanelRoutesCommandVToTheFocusedEditor() async throws {
+        try await MainActor.run {
+            _ = NSApplication.shared
+            let controller = ScreenshotTranslationSettingsController()
+            let window = try XCTUnwrap(controller.window)
+            defer { window.close() }
+            let editor = PasteTrackingEditor(frame: CGRect(x: 0, y: 0, width: 160, height: 30))
+            editor.isFieldEditor = true
+            try XCTUnwrap(window.contentView).addSubview(editor)
+            XCTAssertTrue(window.makeFirstResponder(editor))
+
+            let pasteKey = try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "v",
+                charactersIgnoringModifiers: "v", isARepeat: false, keyCode: 9
+            ))
+            XCTAssertTrue(window.performKeyEquivalent(with: pasteKey))
+            XCTAssertEqual(editor.string, "Paste test")
+        }
+    }
+
+    func testParagraphsMergeWrappedLinesAndKeepColumnsAndListItemsSeparate() {
+        func line(_ text: String, x: CGFloat, y: CGFloat, width: CGFloat = 0.30, height: CGFloat = 0.025)
+            -> ScreenshotTranslationLine
+        {
+            ScreenshotTranslationLine(text: text, bounds: CGRect(x: x, y: y, width: width, height: height))
+        }
+        let paragraphs = ScreenshotTranslation.paragraphs(from: [
+            line("Rust checks", x: 0.1, y: 0.91, height: 0.043),
+            line("The build passed", x: 0.1, y: 0.84),
+            line("After building", x: 0.56, y: 0.84),
+            line("run cargo check.", x: 0.56, y: 0.805),
+            line("on both machines.", x: 0.1, y: 0.805, width: 0.20),
+            line("• Package the binary", x: 0.1, y: 0.72),
+            line("for both platforms.", x: 0.12, y: 0.685),
+            line("• Verify the archive.", x: 0.1, y: 0.65),
+        ])
+
+        XCTAssertEqual(paragraphs.map(\.text), [
+            "Rust checks", "The build passed on both machines.", "After building run cargo check.",
+            "• Package the binary for both platforms.", "• Verify the archive.",
+        ])
+        XCTAssertEqual(paragraphs[1].lineHeight, 0.025)
+        XCTAssertEqual(paragraphs[1].bounds.height, 0.06, accuracy: 0.0001)
+    }
+
     func testTranslatedTextOnlyChangesItsRecognitionRegion() async throws {
         try await MainActor.run {
             let context = try XCTUnwrap(CGContext(
@@ -30,5 +76,11 @@ final class ScreenshotTranslationTests: XCTestCase {
             }
             XCTAssertTrue(mirrored.allSatisfy { $0 > 0.95 })
         }
+    }
+}
+
+private final class PasteTrackingEditor: NSTextView {
+    override func paste(_ sender: Any?) {
+        string = "Paste test"
     }
 }

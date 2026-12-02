@@ -122,3 +122,6 @@
 "Could not access the translation API key in Keychain." = "Could not access the translation API key in Keychain.";
 "System translation requires macOS 15 or later. You can configure a custom model in Translation Settings." = "System translation requires macOS 15 or later. You can configure a custom model in Translation Settings.";
 "The system returned an incomplete translation." = "The system returned an incomplete translation.";
+"EN → ZH" = "EN → ZH";
+"ZH → EN" = "ZH → EN";
+"Auto-detect" = "Auto-detect";

@@ -122,3 +122,6 @@
 "Could not access the translation API key in Keychain." = "無法存取鑰匙圈中的翻譯 API 金鑰。";
 "System translation requires macOS 15 or later. You can configure a custom model in Translation Settings." = "系統翻譯需要 macOS 15 或以上版本。可在翻譯設定中配置自訂模型。";
 "The system returned an incomplete translation." = "系統傳回的譯文不完整。";
+"EN → ZH" = "英譯中";
+"ZH → EN" = "中譯英";
+"Auto-detect" = "自動辨識";

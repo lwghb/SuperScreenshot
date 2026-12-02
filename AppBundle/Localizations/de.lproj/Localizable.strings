@@ -122,3 +122,6 @@
 "Could not access the translation API key in Keychain." = "Kein Zugriff auf den API-Schlüssel im Schlüsselbund.";
 "System translation requires macOS 15 or later. You can configure a custom model in Translation Settings." = "Die Systemübersetzung benötigt macOS 15 oder neuer. In den Einstellungen kann ein eigenes Modell eingerichtet werden.";
 "The system returned an incomplete translation." = "Die Systemübersetzung ist unvollständig.";
+"EN → ZH" = "EN → ZH";
+"ZH → EN" = "ZH → EN";
+"Auto-detect" = "Automatisch";

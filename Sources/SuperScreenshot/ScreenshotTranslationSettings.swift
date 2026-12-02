@@ -4,8 +4,8 @@ import SwiftUI
 @MainActor
 final class ScreenshotTranslationSettingsController: NSWindowController {
     init() {
-        let panel = NSPanel(
-            contentRect: CGRect(x: 0, y: 0, width: 530, height: 320),
+        let panel = ScreenshotTranslationSettingsPanel(
+            contentRect: CGRect(x: 0, y: 0, width: ScreenshotTranslationSettingsView.width, height: 210),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -21,49 +21,79 @@ final class ScreenshotTranslationSettingsController: NSWindowController {
     override func showWindow(_ sender: Any?) {
         guard let window else { return }
         if !window.isVisible {
-            window.contentView = NSHostingView(rootView: ScreenshotTranslationSettingsView(
-                close: { [weak window] in window?.close() }
+            let hosting = NSHostingView(rootView: ScreenshotTranslationSettingsView(
+                close: { [weak window] in window?.close() },
+                resize: { [weak self] height in self?.fitContent(height: height) }
             ))
+            window.contentView = hosting
+            fitContent(height: hosting.fittingSize.height)
         }
         super.showWindow(sender)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(sender)
     }
+
+    private func fitContent(height: CGFloat) {
+        guard let window, height > 0 else { return }
+        let frame = window.frame
+        let fittedHeight = window.frameRect(forContentRect: CGRect(
+            x: 0, y: 0, width: ScreenshotTranslationSettingsView.width, height: ceil(height)
+        )).height
+        guard abs(fittedHeight - frame.height) >= 1 else { return }
+        let bottom = max(frame.maxY - fittedHeight, window.screen?.visibleFrame.minY ?? -.infinity)
+        window.setFrame(CGRect(x: frame.minX, y: bottom, width: frame.width, height: fittedHeight), display: true)
+    }
+}
+
+private final class ScreenshotTranslationSettingsPanel: NSPanel {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "v",
+           let editor = firstResponder as? NSTextView, editor.isEditable {
+            // Accessory apps may have no Edit menu to route Command-V.
+            editor.paste(self)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+private struct SettingsHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
 }
 
 private struct ScreenshotTranslationSettingsView: View {
+    static let width: CGFloat = 440
+
     @State private var preferences = ScreenshotTranslationPreferences()
     @State private var key = ""
     @State private var keyWasLoaded = false
     @State private var errorMessage: String?
     let close: () -> Void
+    let resize: @MainActor (CGFloat) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    Text(L("Direction")).frame(width: 135, alignment: .leading)
-                    HStack {
-                        Picker("", selection: $preferences.direction) {
-                            Text(L("English → Chinese")).tag(ScreenshotTranslationDirection.englishToChinese)
-                            Text(L("Chinese → English")).tag(ScreenshotTranslationDirection.chineseToEnglish)
-                            Text(L("Detect source language")).tag(ScreenshotTranslationDirection.automatic)
-                        }
-                        .labelsHidden()
-                        Button {
-                            preferences.direction = preferences.direction == .englishToChinese
-                                ? .chineseToEnglish : .englishToChinese
-                        } label: {
-                            Image(systemName: "arrow.left.arrow.right")
-                        }
-                        .help(L("Swap English and Chinese"))
-                        .disabled(preferences.direction == .automatic)
-                    }
+            VStack(alignment: .leading, spacing: 8) {
+                sectionTitle("Direction")
+                Picker(L("Direction"), selection: $preferences.direction) {
+                    Text(L("EN → ZH")).accessibilityLabel(Text(L("English → Chinese")))
+                        .tag(ScreenshotTranslationDirection.englishToChinese)
+                    Text(L("ZH → EN")).accessibilityLabel(Text(L("Chinese → English")))
+                        .tag(ScreenshotTranslationDirection.chineseToEnglish)
+                    Text(L("Auto-detect")).accessibilityLabel(Text(L("Detect source language")))
+                        .tag(ScreenshotTranslationDirection.automatic)
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+
                 if preferences.direction == .automatic {
-                    HStack(spacing: 12) {
-                        Text(L("Target language")).frame(width: 135, alignment: .leading)
-                        Picker("", selection: $preferences.customTarget) {
+                    field("Target language") {
+                        Picker(L("Target language"), selection: $preferences.customTarget) {
                             ForEach(ScreenshotTranslationPreferences.supportedTargets, id: \.self) { code in
                                 Text(Locale.current.localizedString(forIdentifier: code) ?? code).tag(code)
                             }
@@ -71,33 +101,35 @@ private struct ScreenshotTranslationSettingsView: View {
                         .labelsHidden()
                     }
                 }
-                HStack(spacing: 12) {
-                    Text(L("Translation engine")).frame(width: 135, alignment: .leading)
-                    Picker("", selection: $preferences.usesModel) {
-                        Text(L("System Translation")).tag(false)
-                        Text(L("Custom Model")).tag(true)
-                    }
-                    .labelsHidden()
+            }
+
+            VStack(alignment: .leading, spacing: 8) {
+                sectionTitle("Translation engine")
+                Picker(L("Translation engine"), selection: $preferences.usesModel) {
+                    Text(L("System Translation")).tag(false)
+                    Text(L("Custom Model")).tag(true)
                 }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+
                 if preferences.usesModel {
-                    HStack(spacing: 12) {
-                        Text(L("API endpoint")).frame(width: 135, alignment: .leading)
-                        TextField("https://example.com/v1/chat/completions", text: $preferences.endpoint)
+                    field("API endpoint") {
+                        TextField(L("API endpoint"), text: $preferences.endpoint,
+                                  prompt: Text("https://example.com/v1/chat/completions"))
                     }
-                    HStack(spacing: 12) {
-                        Text(L("Model name")).frame(width: 135, alignment: .leading)
+                    field("Model name") {
                         TextField(L("Model name"), text: $preferences.model)
                     }
-                    HStack(spacing: 12) {
-                        Text(L("API key")).frame(width: 135, alignment: .leading)
-                        SecureField(L("Optional"), text: $key)
+                    field("API key") {
+                        SecureField(L("API key"), text: $key, prompt: Text(L("Optional")))
                     }
                 }
+
+                Text(engineDescription)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(engineDescription)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
 
             if let errorMessage {
                 Text(errorMessage)
@@ -106,6 +138,7 @@ private struct ScreenshotTranslationSettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            Divider()
             HStack {
                 Spacer()
                 Button(L("Cancel"), action: close)
@@ -114,12 +147,35 @@ private struct ScreenshotTranslationSettingsView: View {
                     .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(22)
-        .frame(width: 530)
-        .frame(minHeight: 315, alignment: .topLeading)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 16)
+        .frame(width: Self.width)
+        .fixedSize()
+        .background {
+            GeometryReader { geometry in
+                Color.clear.preference(key: SettingsHeight.self, value: geometry.size.height)
+            }
+        }
+        .onPreferenceChange(SettingsHeight.self) { height in
+            Task { @MainActor in resize(height) }
+        }
         .task { loadKey() }
         .onChange(of: preferences.endpoint) { _ in loadKey() }
-        .onChange(of: preferences.usesModel) { _ in loadKey() }
+        .onChange(of: preferences.usesModel) { _ in
+            errorMessage = nil
+            loadKey()
+        }
+    }
+
+    private func sectionTitle(_ key: String) -> some View {
+        Text(L(key)).font(.subheadline.weight(.semibold))
+    }
+
+    private func field<Content: View>(_ key: String, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 10) {
+            Text(L(key)).frame(width: 110, alignment: .leading)
+            content().frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     private func loadKey() {
