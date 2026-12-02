@@ -16,6 +16,10 @@
 
 `AppDelegate/全局快捷键` → `CaptureCoordinator.beginSelection()` → `SelectionOverlayController` → `DirectAnnotationController` → 剪贴板、长截图或录屏
 
+### 截图翻译
+
+`DirectAnnotationController` 从当前选区发起 Vision OCR，然后通过 SwiftUI 进度窗口调用系统 Translation 或自定义模型。合成保留原图尺寸，将译文绘制到 OCR 像素区域。画布通过 `replaceImage` 切换底图，共用现有标注和剪贴板渲染。选区变化或编辑器关闭时取消翻译并清理状态。
+
 ### 长截图
 
 `CaptureCoordinator.startLongCapture()` → `LongCaptureEngine` → `ImageStitcher` → 长截图状态与预览 → `ScreenshotEditorController`
@@ -39,6 +43,8 @@
 | `DirectAnnotationController.swift` | 选区上的直接标注、选区调整、工具栏转场 | 截图/长截图/录屏入口一致性 |
 | `SharedAnnotationToolbar.swift` | 截图与录屏共享的标注工具栏 | 两类编辑器回调是否同步 |
 | `ScreenshotEditor.swift` | 独立图片编辑器和标注画布实现 | 命中测试、文字编辑、渲染结果 |
+| `ScreenshotTranslation.swift` | OCR、模型请求、译图合成、偏好与钥匙串 | OCR 坐标映射、模型返回顺序、上下文生命周期 |
+| `ScreenshotTranslationProgress.swift` / `ScreenshotTranslationSettings.swift` | 翻译进度、系统语言下载、菜单栏翻译设置 | 最低系统版本、取消、模型配置 |
 | `LongCaptureEngine.swift` | 长截图采集、自动滚动和任务状态 | 捕获节奏、停止/取消、预览提交 |
 | `ImageStitcher.swift` | 位移检测、重叠匹配和图像拼接 | 重复内容、最小重叠、末尾判断 |
 | `LongCaptureStatus.swift` | 长截图状态、预览与控制 | 所在显示器、用户反馈 |
@@ -54,7 +60,7 @@
 
 ## 4. 共享行为与耦合点
 
-- `SharedAnnotationToolbar` 的主行仅保留录屏、最近工具、长截图、完成，记录/长截图采用同高 48 pt 的灰色按钮；录屏左下角叠加浅色独立齿轮点击区。撤销与删除放在左侧独立的 `actionsBackground/actionStrip` 中，仅有标注时出现。
+- `SharedAnnotationToolbar` 的截图主行包含录屏、最近工具、长截图、翻译和完成，记录/长截图采用同高 48 pt 的灰色按钮；录屏左下角叠加浅色独立齿轮点击区。撤销与删除放在左侧独立的 `actionsBackground/actionStrip` 中，仅有标注时出现。
 - `SharedAnnotationToolbar` 同时服务截图和录屏；新增工具或调整颜色交互时必须验证两条流程。
 - `ScreenshotAnnotationMode` 是共享工具模式定义；修改枚举时同步检查直接标注和录屏标注适配层。
 - `SelectionBorderController` 同时用于长截图与录屏区域；修改拖拽或锁定逻辑会影响两者。

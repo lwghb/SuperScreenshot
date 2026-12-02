@@ -27,13 +27,18 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>2.0.96</string>
+	<string>2.0.97</string>
 	<key>CFBundleVersion</key>
-	<string>303</string>
+	<string>304</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>12.0</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSScreenCaptureUsageDescription</key>
 	<string>超强截图需要读取屏幕内容以完成区域截图和长截图。</string>
 	<key>SUEnableAutomaticChecks</key>

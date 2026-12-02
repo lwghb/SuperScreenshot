@@ -23,9 +23,10 @@ final class SharedAnnotationToolbar: InstantTooltipToolbarView {
     var onRecordingSettings: (() -> Void)?
     var onScreenRecording: (() -> Void)?
     var onFinish: (() -> Void)?
+    var onTranslate: (() -> Void)?
     var onHeightChange: ((CGFloat) -> Void)?
 
-    static let collapsedWidth: CGFloat = 348
+    static let collapsedWidth: CGFloat = 428
     static let collapsedHeight: CGFloat = 48
     static let expandedHeight: CGFloat = 100
     static let toolPickerSize = CGSize(width: 204, height: 239)
@@ -85,6 +86,7 @@ final class SharedAnnotationToolbar: InstantTooltipToolbarView {
     private let paletteButtons: [DirectColorButton]
     private let customColorButton: DirectCustomColorButton
     let finishButton: NSButton?
+    private var translationButton: NSButton?
 
     init(
         frame: CGRect, showsCaptureActions: Bool, showsFinish: Bool,
@@ -320,6 +322,15 @@ final class SharedAnnotationToolbar: InstantTooltipToolbarView {
             if #unavailable(macOS 13.0) { recording.isEnabled = false; settings.isEnabled = false }
         } else {
             tools.addArrangedSubview(toolsHoverView)
+        }
+        if showsCaptureActions {
+            let translate = AnnotationActionButton(title: L("Translate"), target: self, action: #selector(translate))
+            translate.toolTip = L("Translate Screenshot Text")
+            translate.translatesAutoresizingMaskIntoConstraints = false
+            translationButton = translate
+            tools.addArrangedSubview(translate)
+            translate.widthAnchor.constraint(equalToConstant: 74).isActive = true
+            translate.heightAnchor.constraint(equalToConstant: 32).isActive = true
         }
         if let finishButton {
             tools.addArrangedSubview(finishButton)
@@ -706,6 +717,23 @@ final class SharedAnnotationToolbar: InstantTooltipToolbarView {
     @objc private func longCapture() { closeTransientUI(); onLongCapture?() }
     @objc private func recordingSettings() { closeTransientUI(); onRecordingSettings?() }
     @objc private func screenRecording() { closeTransientUI(); onScreenRecording?() }
+    func updateTranslationButton(busy: Bool, showsOriginalAction: Bool, showsTranslationAction: Bool) {
+        guard let translationButton else { return }
+        translationButton.isEnabled = !busy
+        if showsOriginalAction {
+            translationButton.title = L("Original")
+            translationButton.toolTip = L("Show Original Screenshot")
+        } else if showsTranslationAction {
+            translationButton.title = L("Translation")
+            translationButton.toolTip = L("Show Translated Screenshot")
+        } else {
+            translationButton.title = L("Translate")
+            translationButton.toolTip = L(busy ? "Translating screenshot…" : "Translate Screenshot Text")
+        }
+        translationButton.needsDisplay = true
+    }
+
+    @objc private func translate() { closeTransientUI(); onTranslate?() }
     @objc private func finish() { closeTransientUI(); onFinish?() }
 
     private func updateTarget(_ button: NSButton, selected: Bool) {

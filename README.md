@@ -1,6 +1,6 @@
 # SuperScreenshot / 超强截图
 
-一款轻量、原生、完全本地运行的 macOS 截图、录屏与标注工具。
+一款轻量、原生的 macOS 截图、录屏与标注工具。
 A lightweight, native, and local-first screenshot, screen recording, and annotation tool for macOS.
 
 > **仅支持 macOS / macOS only** — 支持 Apple 芯片与 Intel Mac。
@@ -24,7 +24,7 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 - 自定义全局截图快捷键
 - 完成后自动复制到剪贴板
 - 内置安全的自动更新检查
-- 截图内容完全在本机处理
+- 截图原位翻译，支持切换原图和译图
 
 标注工具条默认只显示最近工具（初始为箭头），悬停满 300 ms 后显示参数气泡；点击或右击当前工具向上平滑展开带图标及名称的工具选择面板，选择后自动收回。产生标注后，撤销与删除图标显示在工具条左侧的独立胶囊。
 
@@ -32,10 +32,13 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 
 使用画笔时，按下并拖动即可画任意线条；切换箭头工具可选中和移动已有笔画，撤销按整笔处理。
 
+选区完成后点击“翻译”，译文会覆盖原文位置。点击“原图”或“译图”切换，点击“完成”复制当前版本。右击菜单栏图标打开“翻译设置”，可交换中英文方向、自动识别原文并选择目标语言，或配置兼容 Chat Completions 的自定义模型。自定义模型只接收识别到的文字，系统翻译在本机运行。
+
 ### 系统要求
 
 - macOS 12.0 或更高版本
 - 录屏功能需要 macOS 13.0 或更高版本
+- 系统翻译需要 macOS 15 或更高版本
 - 支持 Apple 芯片与 Intel Mac
 
 ### 安装
@@ -67,12 +70,15 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 - Customizable global capture shortcut
 - Automatically copies the finished capture to the clipboard
 - Built-in secure update checks
-- All screenshots are processed locally on your Mac
+- In-place screenshot translation with original and translated previews
+
+Right-click the menu bar icon to open **Translation Settings**. Choose English to Chinese, Chinese to English, or automatic source detection with a target language. System translation runs locally. An optional Chat Completions-compatible model receives the recognized text. **Done** copies the view currently displayed.
 
 ### Requirements
 
 - macOS 12.0 or later
 - Screen recording requires macOS 13.0 or later
+- System translation requires macOS 15 or later
 - Apple silicon and Intel Macs are supported
 
 ### Installation

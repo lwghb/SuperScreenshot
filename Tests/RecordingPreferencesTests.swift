@@ -116,7 +116,7 @@ struct RecordingToolbarInteractionTests {
         #expect(undoRect.maxX < mainRect.minX && deleteRect.maxX < mainRect.minX)
         #expect(abs(undoRect.midY - mainRect.midY) < 1)
         #expect(abs(undoRect.midY - deleteRect.midY) < 1)
-        #expect(toolbar.frame.width == 442 && toolbar.displayedHeight == 48)
+        #expect(toolbar.frame.width == 522 && toolbar.displayedHeight == 48)
         #expect(!undoRect.intersects(deleteRect))
         try capture(toolbar, to: "/tmp/SuperScreenshot-toolbar-left-capsule.png")
         toolbar.update(canvas: nil, mode: .arrow, colorTarget: .stroke, hasAnnotations: false)

@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusMenu: NSMenu?
     private var shortcutItem: NSMenuItem!
     private var aboutWindowController: AboutWindowController?
+    private var translationSettingsController: ScreenshotTranslationSettingsController?
     private let updaterController = SPUStandardUpdaterController(
         startingUpdater: true,
         updaterDelegate: nil,
@@ -33,7 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } else {
                 self.coordinator.beginSelection()
             }
-            self.statusItem.menu?.cancelTrackingWithoutAnimation()
+            self.statusMenu?.cancelTrackingWithoutAnimation()
         }
         coordinator.onRecordingStateChanged = { [weak self] recording in
             self?.updateStatusItem(recording: recording)
@@ -48,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(withTitle: L("开始截图"), action: #selector(beginCapture), keyEquivalent: "")
         menu.addItem(.separator())
         shortcutItem = menu.addItem(withTitle: "", action: #selector(showShortcut), keyEquivalent: "")
+        menu.addItem(withTitle: L("Translation Settings…"), action: #selector(showTranslationSettings), keyEquivalent: "")
         menu.addItem(withTitle: L("检查系统权限…"), action: #selector(checkPermissions), keyEquivalent: "")
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
         let versionItem = menu.addItem(withTitle: LF("版本 %@", version), action: nil, keyEquivalent: "")
@@ -60,7 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for item in menu.items { item.target = self }
         updateItem.target = updaterController
         statusMenu = menu
-        statusItem.menu = menu
+        configureStatusMenuButton()
         updateShortcutTitle()
     }
 
@@ -72,18 +74,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             button.toolTip = L("结束录屏")
             button.target = self
             button.action = #selector(stopRecordingFromStatusItem)
-            statusItem.menu = nil
+            button.sendAction(on: [.leftMouseUp])
             startRecordingIndicatorPulse()
         } else {
             button.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: L("超强截图"))
             button.contentTintColor = nil
             button.toolTip = L("超强截图")
-            button.target = nil
-            button.action = nil
-            statusItem.menu = statusMenu
+            configureStatusMenuButton()
             button.layer?.removeAnimation(forKey: "recordingPulse")
             button.alphaValue = 1
         }
+    }
+
+    private func configureStatusMenuButton() {
+        guard let button = statusItem.button else { return }
+        button.target = self
+        button.action = #selector(openStatusMenu)
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    }
+
+    @objc private func openStatusMenu() {
+        guard let button = statusItem.button else { return }
+        let bottom = button.isFlipped ? button.bounds.maxY : button.bounds.minY
+        statusMenu?.popUp(positioning: nil, at: CGPoint(x: button.bounds.minX, y: bottom), in: button)
     }
 
     private func startRecordingIndicatorPulse() {
@@ -126,6 +139,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func stopRecordingFromStatusItem() {
         if #available(macOS 13.0, *) { coordinator.toggleScreenRecording() }
     }
+    @objc private func showTranslationSettings() {
+        if translationSettingsController == nil {
+            translationSettingsController = ScreenshotTranslationSettingsController()
+        }
+        translationSettingsController?.showWindow(nil)
+    }
+
     @objc private func showShortcut() { coordinator.showShortcutSettings() }
     @objc private func checkPermissions() { coordinator.requestPermissions() }
     @objc private func showAbout() {

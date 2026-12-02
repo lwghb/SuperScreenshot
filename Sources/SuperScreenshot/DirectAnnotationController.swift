@@ -18,6 +18,11 @@ final class DirectAnnotationController: NSObject {
     private var isStartingRecording = false
     private var recordingSettings: RecordingToolbarController?
     private var canvas: ScreenshotEditorView?
+    private var translationTask: Task<Void, Never>?
+    private var translationProgress: ScreenshotTranslationProgress?
+    private var translationOriginalImage: CGImage?
+    private var translatedImage: CGImage?
+    private var isShowingTranslation = false
     private var mode: ScreenshotAnnotationMode = .arrow
     private var colorTarget: DirectColorTarget = .stroke
     private var arrowButton: ToolButton?
@@ -289,6 +294,7 @@ final class DirectAnnotationController: NSObject {
             x: (old.minX - next.minX) * scaleX,
             y: (old.minY - next.minY) * scaleY
         )
+        clearTranslation()
         selection = next
         window?.setFrame(next, display: true)
         canvas.replaceImage(cropped, annotationOffset: offset)
@@ -340,6 +346,7 @@ final class DirectAnnotationController: NSObject {
     }
 
     func close() {
+        clearTranslation()
         sharedToolbar?.closeTransientUI()
         recordingSettings?.close()
         recordingSettings = nil
@@ -391,6 +398,7 @@ final class DirectAnnotationController: NSObject {
         toolbar.onColor = { [weak self] color in self?.applyColor(color) }
         toolbar.onCustomColor = { [weak self] in self?.showCustomColorPanel() }
         toolbar.onLongCapture = { [weak self] in self?.longCapture() }
+        toolbar.onTranslate = { [weak self] in self?.translateOrToggleScreenshot() }
         toolbar.onRecordingSettingsEnter = { [weak self] in self?.recordingSettings?.cancelSettingsDismiss() }
         toolbar.onRecordingSettingsExit = { [weak self] in self?.recordingSettings?.scheduleSettingsDismiss() }
         toolbar.onRecordingSettings = { [weak self] in self?.showRecordingSettings() }
@@ -651,6 +659,99 @@ final class DirectAnnotationController: NSObject {
         recordingSettings?.close()
         recordingSettings = nil
         onScreenRecording?(selection)
+    }
+
+    private func translateOrToggleScreenshot() {
+        guard let canvas else { return }
+        if let original = translationOriginalImage, let translated = translatedImage {
+            isShowingTranslation.toggle()
+            canvas.replaceImage(isShowingTranslation ? translated : original, annotationOffset: .zero)
+            updateTranslationButton()
+            focusCanvas()
+            return
+        }
+        guard translationTask == nil, translationProgress == nil else { return }
+        let preferences = ScreenshotTranslationPreferences()
+        if !preferences.usesModel {
+            guard #available(macOS 15.0, *) else {
+                showTranslationError(ScreenshotTranslationError.systemUnavailable)
+                return
+            }
+        }
+        let image = canvas.baseImage
+        translationTask = Task { [weak self] in
+            do {
+                let lines = try await ScreenshotTranslation.recognize(in: image, source: preferences.direction.source)
+                try Task.checkCancellation()
+                guard let self, self.canvas != nil else { return }
+                let progress = ScreenshotTranslationProgress(
+                    screen: self.screen, lines: lines, preferences: preferences
+                ) { [weak self] result in
+                    self?.finishTranslation(result, image: image, lines: lines)
+                }
+                self.translationProgress = progress
+                self.translationTask = nil
+                progress.show()
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled, let self else { return }
+                self.translationTask = nil
+                self.updateTranslationButton()
+                self.showTranslationError(error)
+            }
+        }
+        updateTranslationButton()
+    }
+
+    private func finishTranslation(
+        _ result: Result<[String], Error>, image: CGImage, lines: [ScreenshotTranslationLine]
+    ) {
+        translationProgress = nil
+        guard let canvas else { return }
+        defer {
+            updateTranslationButton()
+            focusCanvas()
+        }
+        do {
+            let translations = try result.get()
+            let translated = try ScreenshotTranslation.render(image: image, lines: lines, translations: translations)
+            translationOriginalImage = image
+            translatedImage = translated
+            isShowingTranslation = true
+            canvas.replaceImage(translated, annotationOffset: .zero)
+        } catch is CancellationError {
+            return
+        } catch {
+            showTranslationError(error)
+        }
+    }
+
+    private func clearTranslation() {
+        translationTask?.cancel()
+        translationTask = nil
+        translationProgress?.dismiss()
+        translationProgress = nil
+        translationOriginalImage = nil
+        translatedImage = nil
+        isShowingTranslation = false
+        updateTranslationButton()
+    }
+
+    private func updateTranslationButton() {
+        sharedToolbar?.updateTranslationButton(
+            busy: translationTask != nil || translationProgress != nil,
+            showsOriginalAction: translatedImage != nil && isShowingTranslation,
+            showsTranslationAction: translatedImage != nil && !isShowingTranslation
+        )
+    }
+
+    private func showTranslationError(_ error: Error) {
+        guard let window else { return }
+        let alert = NSAlert()
+        alert.messageText = L("Could Not Translate Screenshot")
+        alert.informativeText = error.localizedDescription
+        alert.beginSheetModal(for: window)
     }
 
     @objc private func finish() {

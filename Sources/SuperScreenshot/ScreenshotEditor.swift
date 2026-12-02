@@ -619,6 +619,7 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
     var onAnnotationAvailabilityChanged: ((Bool) -> Void)?
 
     private var image: CGImage
+    var baseImage: CGImage { image }
     private let imagePadding: CGFloat
     private var annotations: [ScreenshotAnnotation] = [] {
         didSet {
