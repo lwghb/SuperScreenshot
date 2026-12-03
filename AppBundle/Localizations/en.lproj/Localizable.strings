@@ -129,3 +129,8 @@
 "Custom endpoint" = "Custom endpoint";
 "AI is refining the translation…" = "AI is refining the translation…";
 "%lld text blocks recognized" = "%lld text blocks recognized";
+"Recognizing text…" = "Recognizing text…";
+"Laying out the translation…" = "Laying out the translation…";
+"Finding text in the selected area" = "Finding text in the selected area";
+"Translating paragraphs in context" = "Translating paragraphs in context";
+"Restoring text positions and colors" = "Restoring text positions and colors";

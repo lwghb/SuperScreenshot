@@ -129,3 +129,8 @@
 "Custom endpoint" = "カスタムエンドポイント";
 "AI is refining the translation…" = "AI が訳文を整えています…";
 "%lld text blocks recognized" = "%lld 個のテキストブロックを認識済み";
+"Recognizing text…" = "テキストを認識中…";
+"Laying out the translation…" = "訳文を配置中…";
+"Finding text in the selected area" = "選択範囲からテキストを検出しています";
+"Translating paragraphs in context" = "文脈を保って段落ごとに翻訳しています";
+"Restoring text positions and colors" = "文字の位置と色を復元しています";

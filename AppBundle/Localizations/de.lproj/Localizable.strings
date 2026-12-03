@@ -129,3 +129,8 @@
 "Custom endpoint" = "Eigener Endpunkt";
 "AI is refining the translation…" = "KI arbeitet an der Übersetzung …";
 "%lld text blocks recognized" = "%lld Textbereiche erkannt";
+"Recognizing text…" = "Text wird erkannt …";
+"Laying out the translation…" = "Übersetzung wird angeordnet …";
+"Finding text in the selected area" = "Text im ausgewählten Bereich wird gesucht";
+"Translating paragraphs in context" = "Absätze werden im Kontext übersetzt";
+"Restoring text positions and colors" = "Textpositionen und Farben werden wiederhergestellt";

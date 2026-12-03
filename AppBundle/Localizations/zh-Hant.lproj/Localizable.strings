@@ -129,3 +129,8 @@
 "Custom endpoint" = "自訂位址";
 "AI is refining the translation…" = "AI 正在推敲譯文…";
 "%lld text blocks recognized" = "已辨識 %lld 個文字區塊";
+"Recognizing text…" = "正在辨識截圖文字…";
+"Laying out the translation…" = "正在排版譯文…";
+"Finding text in the selected area" = "定位選取區域裡的文字";
+"Translating paragraphs in context" = "按段翻譯，保留上下文";
+"Restoring text positions and colors" = "還原文字位置和顏色";

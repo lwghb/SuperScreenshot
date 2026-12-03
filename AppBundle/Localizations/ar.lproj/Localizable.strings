@@ -129,3 +129,8 @@
 "Custom endpoint" = "عنوان مخصص";
 "AI is refining the translation…" = "يعمل الذكاء الاصطناعي على صياغة الترجمة…";
 "%lld text blocks recognized" = "تم التعرّف على %lld مقطع نصي";
+"Recognizing text…" = "جارٍ التعرّف على النص…";
+"Laying out the translation…" = "جارٍ تنسيق الترجمة…";
+"Finding text in the selected area" = "البحث عن النص في المنطقة المحددة";
+"Translating paragraphs in context" = "ترجمة الفقرات مع مراعاة السياق";
+"Restoring text positions and colors" = "استعادة مواضع النص وألوانه";

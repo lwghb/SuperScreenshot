@@ -129,3 +129,8 @@
 "Custom endpoint" = "사용자 지정 엔드포인트";
 "AI is refining the translation…" = "AI가 번역문을 다듬고 있어요…";
 "%lld text blocks recognized" = "텍스트 영역 %lld개 인식됨";
+"Recognizing text…" = "텍스트를 인식하는 중…";
+"Laying out the translation…" = "번역문을 배치하는 중…";
+"Finding text in the selected area" = "선택 영역에서 텍스트를 찾는 중";
+"Translating paragraphs in context" = "문맥을 살려 문단별로 번역하는 중";
+"Restoring text positions and colors" = "텍스트 위치와 색상을 복원하는 중";

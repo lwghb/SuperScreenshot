@@ -70,7 +70,14 @@ final class DirectAnnotationController: NSObject {
         canvasView.textBackgroundColor = loadColor("annotation.textBackgroundColor", fallback: .systemRed)
         let savedFontSize = UserDefaults.standard.double(forKey: "annotation.textFontSize")
         canvasView.textFontSize = savedFontSize > 0 ? CGFloat(savedFontSize) : 18
-        canvasView.onEscape = { [weak self] in self?.cancel() }
+        canvasView.onEscape = { [weak self] in
+            guard let self else { return }
+            if self.translationProgress != nil {
+                self.cancelTranslation()
+            } else {
+                self.cancel()
+            }
+        }
         canvasView.onConfirm = { [weak self] in self?.finish() }
         canvas = canvasView
 
@@ -679,63 +686,81 @@ final class DirectAnnotationController: NSObject {
             }
         }
         let image = canvas.baseImage
-        translationTask = Task { [weak self] in
+        let progress = ScreenshotTranslationProgress(canvas: canvas) { [weak self] in
+            self?.cancelTranslation()
+        }
+        translationProgress = progress
+        updateTranslationButton()
+        translationTask = Task { [weak self, weak progress] in
             do {
                 let lines = try await ScreenshotTranslation.recognize(in: image, source: preferences.direction.source)
                 try Task.checkCancellation()
-                guard let self, self.canvas != nil else { return }
-                let progress = ScreenshotTranslationProgress(
-                    screen: self.screen, lines: lines, preferences: preferences
-                ) { [weak self] result in
-                    self?.finishTranslation(result, image: image, lines: lines)
+                guard let self, let progress, self.translationProgress === progress else { return }
+                self.translationTask = nil
+                progress.translate(lines: lines, preferences: preferences) { [weak self, weak progress] result in
+                    guard let self, let progress, self.translationProgress === progress else { return }
+                    self.finishTranslation(result, image: image, lines: lines, progress: progress)
                 }
-                self.translationProgress = progress
-                self.translationTask = nil
-                progress.show()
-            } catch is CancellationError {
-                return
             } catch {
-                guard !Task.isCancelled, let self else { return }
-                self.translationTask = nil
-                self.updateTranslationButton()
-                self.showTranslationError(error)
+                guard let self, let progress, self.translationProgress === progress else { return }
+                self.translationFailed(error)
             }
         }
-        updateTranslationButton()
     }
 
     private func finishTranslation(
-        _ result: Result<[String], Error>, image: CGImage, lines: [ScreenshotTranslationLine]
+        _ result: Result<[String], Error>, image: CGImage, lines: [ScreenshotTranslationLine],
+        progress: ScreenshotTranslationProgress
     ) {
-        translationProgress = nil
-        guard let canvas else { return }
-        defer {
-            updateTranslationButton()
-            focusCanvas()
-        }
-        do {
-            let translations = try result.get()
-            let translated = try ScreenshotTranslation.render(image: image, lines: lines, translations: translations)
-            translationOriginalImage = image
-            translatedImage = translated
-            isShowingTranslation = true
-            canvas.replaceImage(translated, annotationOffset: .zero)
-        } catch is CancellationError {
-            return
-        } catch {
-            showTranslationError(error)
+        switch result {
+        case .failure(let error):
+            translationFailed(error)
+        case .success(let translations):
+            progress.showComposition()
+            translationTask = Task { [weak self, weak progress] in
+                do {
+                    // Let the canvas display the composition phase before synchronous image drawing.
+                    try await Task.sleep(nanoseconds: 100_000_000)
+                    guard let self, let progress, self.translationProgress === progress,
+                          let canvas = self.canvas else { return }
+                    let translated = try ScreenshotTranslation.render(image: image, lines: lines, translations: translations)
+                    self.translationOriginalImage = image
+                    self.translatedImage = translated
+                    self.isShowingTranslation = true
+                    canvas.replaceImage(translated, annotationOffset: .zero)
+                    self.stopTranslation()
+                    self.focusCanvas()
+                } catch {
+                    guard let self, let progress, self.translationProgress === progress else { return }
+                    self.translationFailed(error)
+                }
+            }
         }
     }
 
-    private func clearTranslation() {
+    private func translationFailed(_ error: Error) {
+        cancelTranslation()
+        if !(error is CancellationError) { showTranslationError(error) }
+    }
+
+    private func cancelTranslation() {
+        stopTranslation()
+        focusCanvas()
+    }
+
+    private func stopTranslation() {
         translationTask?.cancel()
         translationTask = nil
         translationProgress?.dismiss()
         translationProgress = nil
+        updateTranslationButton()
+    }
+
+    private func clearTranslation() {
         translationOriginalImage = nil
         translatedImage = nil
         isShowingTranslation = false
-        updateTranslationButton()
+        stopTranslation()
     }
 
     private func updateTranslationButton() {

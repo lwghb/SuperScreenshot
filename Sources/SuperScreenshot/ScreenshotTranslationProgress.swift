@@ -5,131 +5,143 @@ import Translation
 
 @MainActor
 final class ScreenshotTranslationProgress {
-    private let panel: NSPanel
-    private var completion: ((Result<[String], Error>) -> Void)?
+    private weak var host: NSHostingView<AnyView>?
+    private let cancel: () -> Void
 
-    init(
-        screen: NSScreen, lines: [ScreenshotTranslationLine], preferences: ScreenshotTranslationPreferences,
-        completion: @escaping (Result<[String], Error>) -> Void
+    init(canvas: NSView, cancel: @escaping () -> Void) {
+        self.cancel = cancel
+        let view = NSHostingView(rootView: AnyView(ScreenshotTranslationProgressView(stage: .recognizing, cancel: cancel)))
+        view.frame = canvas.bounds
+        view.autoresizingMask = [.width, .height]
+        canvas.addSubview(view)
+        host = view
+    }
+
+    func translate(
+        lines: [ScreenshotTranslationLine], preferences: ScreenshotTranslationPreferences,
+        receive: @escaping @MainActor (Result<[String], Error>) -> Void
     ) {
-        self.completion = completion
-        let frame = screen.visibleFrame
-        let size = ScreenshotTranslationProgressView.size
-        panel = NSPanel(
-            contentRect: CGRect(
-                x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height
-            ),
-            styleMask: [.titled, .utilityWindow, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
+        let progress = ScreenshotTranslationProgressView(
+            stage: .translating(usesModel: preferences.usesModel, blockCount: lines.count), cancel: cancel
         )
-        panel.title = L("Translate")
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
-        panel.isMovableByWindowBackground = true
-        panel.level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue + 4)
-        panel.isReleasedWhenClosed = false
-        panel.hidesOnDeactivate = false
-
-        let progress = ScreenshotTranslationProgressView(usesModel: preferences.usesModel, blockCount: lines.count) {
-            [weak self] in self?.finish(.failure(CancellationError()))
-        }
-
-        let receive: @MainActor (Result<[String], Error>) -> Void = { [weak self] result in
-            self?.finish(result)
-        }
-        let content: AnyView
         if preferences.usesModel {
-            content = AnyView(progress.task {
+            host?.rootView = AnyView(progress.task {
                 do {
                     let translations = try await ScreenshotTranslation.translateWithModel(lines, preferences: preferences)
+                    try Task.checkCancellation()
                     receive(.success(translations))
                 } catch {
-                    receive(.failure(error))
+                    if !Task.isCancelled { receive(.failure(error)) }
                 }
             })
         } else if #available(macOS 15.0, *) {
-            content = AnyView(progress.modifier(SystemScreenshotTranslation(
+            host?.rootView = AnyView(progress.modifier(SystemScreenshotTranslation(
                 lines: lines, preferences: preferences, receive: receive
             )))
-        } else {
-            content = AnyView(progress.task {
-                receive(.failure(ScreenshotTranslationError.systemUnavailable))
-            })
         }
-        panel.contentView = NSHostingView(rootView: content)
     }
 
-    func show() {
-        NSApp.activate(ignoringOtherApps: true)
-        panel.makeKeyAndOrderFront(nil)
+    func showComposition() {
+        host?.rootView = AnyView(ScreenshotTranslationProgressView(stage: .composing, cancel: cancel))
     }
 
     func dismiss() {
-        completion = nil
-        panel.orderOut(nil)
-        panel.contentView = nil
+        host?.removeFromSuperview()
+        host = nil
+    }
+}
+
+private enum TranslationStage {
+    case recognizing
+    case translating(usesModel: Bool, blockCount: Int)
+    case composing
+
+    var title: String {
+        switch self {
+        case .recognizing: L("Recognizing text…")
+        case .translating(let usesModel, _):
+            L(usesModel ? "AI is refining the translation…" : "Translating screenshot…")
+        case .composing: L("Laying out the translation…")
+        }
     }
 
-    private func finish(_ result: Result<[String], Error>) {
-        let callback = completion
-        dismiss()
-        callback?(result)
+    var symbol: String {
+        switch self {
+        case .recognizing: "text.viewfinder"
+        case .translating(let usesModel, _): usesModel ? "sparkles" : "text.bubble"
+        case .composing: "text.alignleft"
+        }
+    }
+
+    var hints: [String] {
+        switch self {
+        case .recognizing: [L("Finding text in the selected area")]
+        case .translating(_, let blockCount):
+            [LF("%lld text blocks recognized", Int64(blockCount)), L("Translating paragraphs in context")]
+        case .composing: [L("Restoring text positions and colors")]
+        }
     }
 }
 
 private struct ScreenshotTranslationProgressView: View {
-    static let size = CGSize(width: 366, height: 196)
-
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var hasAppeared = false
-    let usesModel: Bool
-    let blockCount: Int
+    @State private var hintStart = Date()
+    let stage: TranslationStage
     let cancel: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
-                let seconds = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 12)
-                signal(phase: reduceMotion ? 0 : seconds)
-            }
-            .frame(width: 64, height: 64)
-            .accessibilityHidden(true)
-
-            VStack(spacing: 4) {
-                Text(L(usesModel ? "AI is refining the translation…" : "Translating screenshot…"))
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                Text(LF("%lld text blocks recognized", Int64(blockCount)))
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color(red: 0.69, green: 0.77, blue: 0.91))
-            }
-            .accessibilityElement(children: .combine)
-
-            Button(L("Cancel"), action: cancel)
-                .keyboardShortcut(.cancelAction)
-                .controlSize(.small)
-                .buttonStyle(.bordered)
-        }
-        .foregroundStyle(.white)
-        .opacity(reduceMotion || hasAppeared ? 1 : 0)
-        .scaleEffect(reduceMotion || hasAppeared ? 1 : 0.94)
-        .onAppear {
-            withAnimation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.78)) {
-                hasAppeared = true
-            }
-        }
-        .padding(.horizontal, 20)
-        .frame(width: Self.size.width, height: Self.size.height)
-        .background {
+        GeometryReader { geometry in
+            let size = geometry.size
+            let spacious = size.width >= 215 && size.height >= 170
+            let showsTitle = size.width >= 115 && size.height >= 66
             ZStack {
-                Color(red: 0.06, green: 0.08, blue: 0.14)
-                RadialGradient(
-                    colors: [Color(red: 0.21, green: 0.27, blue: 0.55), .clear],
-                    center: UnitPoint(x: 0.5, y: 0.14), startRadius: 0, endRadius: 154
-                )
+                Color.black.opacity(0.76)
+                VStack(spacing: spacious ? 10 : 4) {
+                    if spacious {
+                        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
+                            let seconds = timeline.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 12)
+                            signal(phase: reduceMotion ? 0 : seconds)
+                        }
+                        .frame(width: 58, height: 58)
+                        .accessibilityHidden(true)
+                    }
+                    if showsTitle {
+                        Text(stage.title)
+                            .font(.system(size: spacious ? 19 : 13, weight: .semibold, design: .rounded))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.72)
+                    }
+                    if spacious {
+                        let hints = stage.hints
+                        TimelineView(.periodic(from: hintStart, by: 2.8)) { timeline in
+                            let index = max(0, Int(timeline.date.timeIntervalSince(hintStart) / 2.8)) % hints.count
+                            Text(hints[index])
+                                .id(index)
+                                .transition(.opacity)
+                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: index)
+                        }
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color(red: 0.77, green: 0.82, blue: 0.91))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                    }
+                    Button(action: cancel) {
+                        if size.width >= 70 {
+                            Text(L("Cancel"))
+                        } else {
+                            Image(systemName: "xmark")
+                        }
+                    }
+                    .accessibilityLabel(Text(L("Cancel")))
+                    .help(L("Cancel"))
+                    .keyboardShortcut(.cancelAction)
+                    .controlSize(.small)
+                    .buttonStyle(.bordered)
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, size.width >= 115 ? 10 : 0)
             }
+            .clipped()
         }
         .environment(\.colorScheme, .dark)
     }
@@ -170,9 +182,9 @@ private struct ScreenshotTranslationProgressView: View {
                 .fill(cyan)
                 .frame(width: 4, height: 4)
                 .shadow(color: cyan.opacity(0.8), radius: 4)
-                .offset(y: -31)
+                .offset(y: -28)
                 .rotationEffect(.degrees(38 + phase * 120))
-            Image(systemName: usesModel ? "sparkles" : "text.bubble")
+            Image(systemName: stage.symbol)
                 .font(.system(size: 25, weight: .medium))
                 .foregroundStyle(.white)
                 .scaleEffect(0.95 + 0.10 * pulse)

@@ -3,6 +3,24 @@ import XCTest
 @testable import SuperScreenshot
 
 final class ScreenshotTranslationTests: XCTestCase {
+    func testTranslationProgressAttachesToTheCanvasAndCanBeRemoved() async throws {
+        try await MainActor.run {
+            _ = NSApplication.shared
+            let canvas = NSView(frame: CGRect(x: 0, y: 0, width: 180, height: 100))
+            let progress = ScreenshotTranslationProgress(canvas: canvas, cancel: {})
+            let overlay = try XCTUnwrap(canvas.subviews.first)
+            XCTAssertEqual(overlay.frame, canvas.bounds)
+            XCTAssertNil(overlay.window)
+
+            progress.showComposition()
+            XCTAssertTrue(canvas.subviews.first === overlay)
+            canvas.setFrameSize(CGSize(width: 100, height: 60))
+            XCTAssertEqual(overlay.frame, canvas.bounds)
+            progress.dismiss()
+            XCTAssertTrue(canvas.subviews.isEmpty)
+        }
+    }
+
     func testProviderPresetsFillTheCompleteEndpointAndDefaultModel() throws {
         let expected: [(ScreenshotTranslationProvider, String, String)] = [
             (.deepSeek, "https://api.deepseek.com/chat/completions", "deepseek-flash"),
