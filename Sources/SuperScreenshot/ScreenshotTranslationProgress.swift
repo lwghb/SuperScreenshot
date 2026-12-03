@@ -21,13 +21,16 @@ final class ScreenshotTranslationProgress {
         lines: [ScreenshotTranslationLine], preferences: ScreenshotTranslationPreferences,
         receive: @escaping @MainActor (Result<[String], Error>) -> Void
     ) {
+        let counter = TranslationParagraphProgress(total: lines.count)
         let progress = ScreenshotTranslationProgressView(
-            stage: .translating(usesModel: preferences.usesModel, blockCount: lines.count), cancel: cancel
+            stage: .translating(usesModel: preferences.usesModel, counter: counter), cancel: cancel
         )
         if preferences.usesModel {
             host?.rootView = AnyView(progress.task {
                 do {
-                    let translations = try await ScreenshotTranslation.translateWithModel(lines, preferences: preferences)
+                    let translations = try await ScreenshotTranslation.translateWithModel(
+                        lines, preferences: preferences, report: counter.update
+                    )
                     try Task.checkCancellation()
                     receive(.success(translations))
                 } catch {
@@ -36,7 +39,7 @@ final class ScreenshotTranslationProgress {
             })
         } else if #available(macOS 15.0, *) {
             host?.rootView = AnyView(progress.modifier(SystemScreenshotTranslation(
-                lines: lines, preferences: preferences, receive: receive
+                lines: lines, preferences: preferences, report: counter.update, receive: receive
             )))
         }
     }
@@ -51,9 +54,47 @@ final class ScreenshotTranslationProgress {
     }
 }
 
+@MainActor
+private final class TranslationParagraphProgress: ObservableObject {
+    @Published private(set) var completed = 0
+    let total: Int
+
+    init(total: Int) { self.total = total }
+
+    func update(_ count: Int) {
+        let bounded = min(total, count)
+        if bounded > completed { completed = bounded }
+    }
+}
+
+private struct TranslationParagraphProgressView: View {
+    @ObservedObject var progress: TranslationParagraphProgress
+    let showsDetail: Bool
+
+    var body: some View {
+        let count = LF("Translated %lld / %lld paragraphs", Int64(progress.completed), Int64(progress.total))
+        VStack(spacing: showsDetail ? 5 : 2) {
+            if showsDetail && progress.completed == 0 {
+                Text(L("Waiting for the first paragraph…"))
+            }
+            Text(count)
+                .monospacedDigit()
+            ProgressView(value: Double(progress.completed), total: Double(max(1, progress.total)))
+                .progressViewStyle(.linear)
+                .tint(Color(red: 0.51, green: 0.83, blue: 1))
+                .accessibilityLabel(Text(count))
+                .frame(maxWidth: 180)
+        }
+        .font(.system(size: showsDetail ? 12 : 10, weight: .medium))
+        .foregroundStyle(Color(red: 0.77, green: 0.82, blue: 0.91))
+        .lineLimit(1)
+        .minimumScaleFactor(0.72)
+    }
+}
+
 private enum TranslationStage {
     case recognizing
-    case translating(usesModel: Bool, blockCount: Int)
+    case translating(usesModel: Bool, counter: TranslationParagraphProgress)
     case composing
 
     var title: String {
@@ -73,26 +114,32 @@ private enum TranslationStage {
         }
     }
 
-    var hints: [String] {
+    var step: Int {
         switch self {
-        case .recognizing: [L("Finding text in the selected area")]
-        case .translating(_, let blockCount):
-            [LF("%lld text blocks recognized", Int64(blockCount)), L("Translating paragraphs in context")]
-        case .composing: [L("Restoring text positions and colors")]
+        case .recognizing: 1
+        case .translating: 2
+        case .composing: 3
+        }
+    }
+
+    var detail: String? {
+        switch self {
+        case .recognizing: L("Finding text in the selected area")
+        case .translating: nil
+        case .composing: L("Restoring text positions and colors")
         }
     }
 }
 
 private struct ScreenshotTranslationProgressView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var hintStart = Date()
     let stage: TranslationStage
     let cancel: () -> Void
 
     var body: some View {
         GeometryReader { geometry in
             let size = geometry.size
-            let spacious = size.width >= 215 && size.height >= 170
+            let spacious = size.width >= 215 && size.height >= 205
             let showsTitle = size.width >= 115 && size.height >= 66
             ZStack {
                 Color.black.opacity(0.76)
@@ -112,18 +159,16 @@ private struct ScreenshotTranslationProgressView: View {
                             .minimumScaleFactor(0.72)
                     }
                     if spacious {
-                        let hints = stage.hints
-                        TimelineView(.periodic(from: hintStart, by: 2.8)) { timeline in
-                            let index = max(0, Int(timeline.date.timeIntervalSince(hintStart) / 2.8)) % hints.count
-                            Text(hints[index])
-                                .id(index)
-                                .transition(.opacity)
-                                .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: index)
-                        }
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(Color(red: 0.77, green: 0.82, blue: 0.91))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
+                        Text(LF("Step %lld / 3", Int64(stage.step)))
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.68))
+                    }
+                    if case .translating(_, let counter) = stage, size.width >= 70 && size.height >= 57 {
+                        TranslationParagraphProgressView(progress: counter, showsDetail: spacious)
+                    } else if spacious, let detail = stage.detail {
+                        Text(detail)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.white.opacity(0.78))
                     }
                     Button(action: cancel) {
                         if size.width >= 70 {
@@ -196,6 +241,7 @@ private struct ScreenshotTranslationProgressView: View {
 private struct SystemScreenshotTranslation: ViewModifier {
     let lines: [ScreenshotTranslationLine]
     let preferences: ScreenshotTranslationPreferences
+    let report: @MainActor @Sendable (Int) -> Void
     let receive: @MainActor (Result<[String], Error>) -> Void
 
     func body(content: Content) -> some View {
@@ -206,18 +252,32 @@ private struct SystemScreenshotTranslation: ViewModifier {
         let target = Locale.Language(identifier: targetCode)
         let lines = lines
         let receive = receive
+        let report = report
         let translate: @Sendable (TranslationSession) async -> Void = { session in
             if let sourceCode, sourceCode == targetCode {
+                await report(lines.count)
                 await receive(.success(lines.map(\.text)))
                 return
             }
             do {
-                let requests = lines.map { TranslationSession.Request(sourceText: $0.text) }
-                let translations = try await session.translations(from: requests).map(\.targetText)
-                guard translations.count == lines.count, translations.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
-                    throw ScreenshotTranslationError.invalidSystemResponse
+                let requests = lines.enumerated().map { index, line in
+                    TranslationSession.Request(sourceText: line.text, clientIdentifier: String(index))
                 }
-                await receive(.success(translations))
+                var ordered = [String?](repeating: nil, count: lines.count)
+                var completed = 0
+                for try await response in session.translate(batch: requests) {
+                    try Task.checkCancellation()
+                    guard let identifier = response.clientIdentifier, let index = Int(identifier),
+                          ordered.indices.contains(index), ordered[index] == nil,
+                          !response.targetText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                        throw ScreenshotTranslationError.invalidSystemResponse
+                    }
+                    ordered[index] = response.targetText
+                    completed += 1
+                    await report(completed)
+                }
+                guard completed == lines.count else { throw ScreenshotTranslationError.invalidSystemResponse }
+                await receive(.success(ordered.compactMap { $0 }))
             } catch {
                 await receive(.failure(error))
             }

@@ -134,3 +134,6 @@
 "Finding text in the selected area" = "選択範囲からテキストを検出しています";
 "Translating paragraphs in context" = "文脈を保って段落ごとに翻訳しています";
 "Restoring text positions and colors" = "文字の位置と色を復元しています";
+"Translated %lld / %lld paragraphs" = "%lld / %lld 段落を翻訳済み";
+"Waiting for the first paragraph…" = "最初の訳文を待っています…";
+"Step %lld / 3" = "ステップ %lld / 3";

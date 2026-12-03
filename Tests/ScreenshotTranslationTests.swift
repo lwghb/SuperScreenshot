@@ -3,6 +3,19 @@ import XCTest
 @testable import SuperScreenshot
 
 final class ScreenshotTranslationTests: XCTestCase {
+    func testStreamingProgressCountsOnlyCompleteNonemptyParagraphs() {
+        var tracker = ScreenshotTranslationStreamProgress()
+        tracker.append("~~~json\n[\"First ")
+        XCTAssertEqual(tracker.completed, 0)
+        tracker.append("\\")
+        tracker.append("\"quoted\\\"")
+        XCTAssertEqual(tracker.completed, 0)
+        tracker.append(" word\", \"   \", \"第二")
+        XCTAssertEqual(tracker.completed, 1)
+        tracker.append("段\"]\n~~~")
+        XCTAssertEqual(tracker.completed, 2)
+    }
+
     func testTranslationProgressAttachesToTheCanvasAndCanBeRemoved() async throws {
         try await MainActor.run {
             _ = NSApplication.shared

@@ -238,7 +238,8 @@ enum ScreenshotTranslation {
 
     static func translateWithModel(
         _ lines: [ScreenshotTranslationLine],
-        preferences: ScreenshotTranslationPreferences
+        preferences: ScreenshotTranslationPreferences,
+        report: @MainActor @Sendable (Int) -> Void
     ) async throws -> [String] {
         let url = try preferences.modelURL()
         let key = try ScreenshotTranslationPreferences.readKey(for: url)
@@ -256,20 +257,69 @@ enum ScreenshotTranslation {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
+        let body: [String: Any] = [
             "model": preferences.model,
             "messages": [
                 ["role": "system", "content": system],
                 ["role": "user", "content": String(decoding: input, as: UTF8.self)],
             ],
-        ])
-        let (data, response) = try await URLSession.shared.data(for: request, delegate: RejectTranslationRedirects())
-        guard let response = response as? HTTPURLResponse else {
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body.merging(["stream": true]) { _, value in value })
+        let (bytes, response) = try await URLSession.shared.bytes(for: request, delegate: RejectTranslationRedirects())
+        guard let http = response as? HTTPURLResponse else {
             throw ScreenshotTranslationError.invalidModelResponse
         }
-        guard (200..<300).contains(response.statusCode) else {
-            throw ScreenshotTranslationError.modelStatus(response.statusCode)
+
+        let content: String
+        switch http.statusCode {
+        case 200..<300 where http.mimeType == "text/event-stream":
+            content = try await readModelStream(bytes, total: lines.count, report: report)
+        case 200..<300:
+            content = try modelCompletionContent(await collectModelBytes(bytes))
+        case 400, 406, 422, 501:
+            let errorBody = try await collectModelBytes(bytes, limit: 16_384)
+            let message = String(decoding: errorBody, as: UTF8.self).lowercased()
+            guard message.contains("stream"),
+                  ["not support", "unsupported", "not allowed", "unknown", "unrecognized"].contains(where: message.contains)
+            else { throw ScreenshotTranslationError.modelStatus(http.statusCode) }
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            let (data, fallback) = try await URLSession.shared.data(for: request, delegate: RejectTranslationRedirects())
+            guard let fallback = fallback as? HTTPURLResponse else {
+                throw ScreenshotTranslationError.invalidModelResponse
+            }
+            guard (200..<300).contains(fallback.statusCode) else {
+                throw ScreenshotTranslationError.modelStatus(fallback.statusCode)
+            }
+            content = try modelCompletionContent(data)
+        default:
+            throw ScreenshotTranslationError.modelStatus(http.statusCode)
         }
+
+        var payload = content.trimmingCharacters(in: .whitespacesAndNewlines)
+        if payload.hasPrefix("```"), payload.hasSuffix("```"), let newline = payload.firstIndex(of: "\n") {
+            payload = String(payload[payload.index(after: newline)...].dropLast(3))
+        }
+        guard let result = try? JSONDecoder().decode([String].self, from: Data(payload.utf8)),
+              result.count == lines.count,
+              result.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+            throw ScreenshotTranslationError.invalidModelResponse
+        }
+        try Task.checkCancellation()
+        await report(result.count)
+        return result
+    }
+
+    private static func collectModelBytes(_ bytes: URLSession.AsyncBytes, limit: Int? = nil) async throws -> Data {
+        var data = Data()
+        for try await byte in bytes {
+            data.append(byte)
+            if let limit, data.count >= limit { break }
+        }
+        try Task.checkCancellation()
+        return data
+    }
+
+    private static func modelCompletionContent(_ data: Data) throws -> String {
         struct Completion: Decodable {
             struct Choice: Decodable {
                 struct Message: Decodable { let content: String }
@@ -281,16 +331,38 @@ enum ScreenshotTranslation {
               let content = completion.choices.first?.message.content else {
             throw ScreenshotTranslationError.invalidModelResponse
         }
-        var payload = content.trimmingCharacters(in: .whitespacesAndNewlines)
-        if payload.hasPrefix("```"), payload.hasSuffix("```"), let newline = payload.firstIndex(of: "\n") {
-            payload = String(payload[payload.index(after: newline)...].dropLast(3))
+        return content
+    }
+
+    private static func readModelStream(
+        _ bytes: URLSession.AsyncBytes, total: Int, report: @MainActor @Sendable (Int) -> Void
+    ) async throws -> String {
+        struct Event: Decodable {
+            struct Choice: Decodable {
+                struct Delta: Decodable { let content: String? }
+                let delta: Delta
+            }
+            let choices: [Choice]
         }
-        guard let result = try? JSONDecoder().decode([String].self, from: Data(payload.utf8)),
-              result.count == lines.count,
-              result.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
-            throw ScreenshotTranslationError.invalidModelResponse
+        let decoder = JSONDecoder()
+        var text = ""
+        var progress = ScreenshotTranslationStreamProgress()
+        for try await line in bytes.lines {
+            try Task.checkCancellation()
+            guard line.hasPrefix("data:") else { continue }
+            let data = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
+            if data == "[DONE]" { break }
+            guard let event = try? decoder.decode(Event.self, from: Data(data.utf8)) else {
+                throw ScreenshotTranslationError.invalidModelResponse
+            }
+            guard let content = event.choices.first?.delta.content else { continue }
+            text += content
+            let previous = progress.completed
+            progress.append(content)
+            let completed = min(progress.completed, total)
+            if completed > previous { await report(completed) }
         }
-        return result
+        return text
     }
 
     @MainActor
@@ -472,6 +544,53 @@ enum ScreenshotTranslation {
         let sorted = samples.sorted { $0.sum() < $1.sum() }
         let color = sorted[sorted.count / 2]
         return NSColor(srgbRed: color.x, green: color.y, blue: color.z, alpha: 1)
+    }
+}
+
+// Chat Completions can split a JSON string or escape sequence across any two events.
+struct ScreenshotTranslationStreamProgress {
+    private enum State { case beforeArray, value, string, separator, finished }
+
+    private var state = State.beforeArray
+    private var string = Data()
+    private var escaped = false
+    private(set) var completed = 0
+
+    mutating func append(_ fragment: String) {
+        for byte in fragment.utf8 {
+            switch state {
+            case .beforeArray:
+                if byte == 91 { state = .value }  // [
+            case .value:
+                if byte == 34 {                   // "
+                    string = Data([byte])
+                    state = .string
+                } else if ![9, 10, 13, 32].contains(byte) {
+                    state = .finished
+                }
+            case .string:
+                string.append(byte)
+                if escaped {
+                    escaped = false
+                } else if byte == 92 {             // backslash
+                    escaped = true
+                } else if byte == 34 {
+                    if let value = try? JSONDecoder().decode(String.self, from: string),
+                       !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        completed += 1
+                    }
+                    state = .separator
+                }
+            case .separator:
+                if byte == 44 {                    // ,
+                    state = .value
+                } else if ![9, 10, 13, 32].contains(byte) {
+                    state = .finished
+                }
+            case .finished:
+                return
+            }
+        }
     }
 }
 

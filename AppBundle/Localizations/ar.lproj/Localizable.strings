@@ -134,3 +134,6 @@
 "Finding text in the selected area" = "البحث عن النص في المنطقة المحددة";
 "Translating paragraphs in context" = "ترجمة الفقرات مع مراعاة السياق";
 "Restoring text positions and colors" = "استعادة مواضع النص وألوانه";
+"Translated %lld / %lld paragraphs" = "تُرجمت %lld / %lld فقرة";
+"Waiting for the first paragraph…" = "في انتظار الفقرة الأولى…";
+"Step %lld / 3" = "المرحلة %lld / 3";

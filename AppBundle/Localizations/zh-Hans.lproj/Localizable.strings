@@ -80,3 +80,6 @@
 "Finding text in the selected area" = "定位选区里的文字";
 "Translating paragraphs in context" = "按段翻译，保留前后文";
 "Restoring text positions and colors" = "还原文字位置和颜色";
+"Translated %lld / %lld paragraphs" = "已翻译 %lld / %lld 段";
+"Waiting for the first paragraph…" = "正在等待首段译文…";
+"Step %lld / 3" = "阶段 %lld / 3";
