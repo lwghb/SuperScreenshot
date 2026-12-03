@@ -57,7 +57,7 @@
 "Optional" = "选填";
 "Cancel" = "取消";
 "Save" = "保存";
-"Model translation sends recognized text to the configured endpoint. The key is stored in Keychain." = "模型翻译会将识别的文字发送到所设的 API 地址。密钥保存在钥匙串中。";
+"Model translation sends recognized text to the configured endpoint. The key is saved locally on this Mac." = "模型翻译会将识别的文字发送到所设的 API 地址。密钥保存在这台 Mac 的应用配置中。";
 "System translation runs on this Mac and requires macOS 15 or later. Some languages require a download." = "系统翻译在本机运行，需要 macOS 15 或更高版本。部分语言需要下载。";
 "Could Not Translate Screenshot" = "无法翻译截图";
 "No text was recognized in the screenshot." = "截图中没有识别到文字。";
@@ -65,7 +65,7 @@
 "Enter a valid model endpoint and model name. Use HTTPS or a local HTTP endpoint." = "请输入有效的 API 地址和模型名称。使用 HTTPS 或本机 HTTP 地址。";
 "The model returned an invalid translation. Check the model configuration and try again." = "模型返回的译文格式无效。请检查模型设置后重试。";
 "The translation model request failed." = "翻译模型请求失败。";
-"Could not access the translation API key in Keychain." = "无法访问钥匙串中的翻译 API 密钥。";
+"Could not read or save the local translation API key." = "无法读取或保存本地翻译 API 密钥。";
 "System translation requires macOS 15 or later. You can configure a custom model in Translation Settings." = "系统翻译需要 macOS 15 或更高版本。可在翻译设置中配置自定义模型。";
 "The system returned an incomplete translation." = "系统返回的译文不完整。";
 "EN → ZH" = "英译中";
@@ -83,3 +83,4 @@
 "Translated %lld / %lld paragraphs" = "已翻译 %lld / %lld 段";
 "Waiting for the first paragraph…" = "正在等待首段译文…";
 "Step %lld / 3" = "阶段 %lld / 3";
+"Deep Thinking" = "深度思考";

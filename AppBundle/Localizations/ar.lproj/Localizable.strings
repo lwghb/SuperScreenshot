@@ -111,7 +111,7 @@
 "Optional" = "اختياري";
 "Cancel" = "إلغاء";
 "Save" = "حفظ";
-"Model translation sends recognized text to the configured endpoint. The key is stored in Keychain." = "يُرسل النص المستخرج إلى عنوان API المحدد. يُحفظ المفتاح في سلسلة المفاتيح.";
+"Model translation sends recognized text to the configured endpoint. The key is saved locally on this Mac." = "يُرسل النص المستخرج إلى عنوان API المحدد. يُحفظ المفتاح محليًا على جهاز Mac هذا.";
 "System translation runs on this Mac and requires macOS 15 or later. Some languages require a download." = "تعمل ترجمة النظام على هذا الجهاز وتتطلب macOS 15 أو أحدث. يلزم تنزيل بعض اللغات.";
 "Could Not Translate Screenshot" = "تعذرت ترجمة لقطة الشاشة";
 "No text was recognized in the screenshot." = "لم يتم التعرف على نص في لقطة الشاشة.";
@@ -119,7 +119,7 @@
 "Enter a valid model endpoint and model name. Use HTTPS or a local HTTP endpoint." = "أدخل عنوان API واسم نموذج صالحين. استخدم HTTPS أو عنوان HTTP محليًا.";
 "The model returned an invalid translation. Check the model configuration and try again." = "أعاد النموذج ترجمة بتنسيق غير صالح. تحقق من إعداداته وحاول مجددًا.";
 "The translation model request failed." = "فشل طلب نموذج الترجمة.";
-"Could not access the translation API key in Keychain." = "تعذر الوصول إلى مفتاح API في سلسلة المفاتيح.";
+"Could not read or save the local translation API key." = "تعذرت قراءة مفتاح API المحلي للترجمة أو حفظه.";
 "System translation requires macOS 15 or later. You can configure a custom model in Translation Settings." = "تتطلب ترجمة النظام macOS 15 أو أحدث. يمكنك إعداد نموذج مخصص في إعدادات الترجمة.";
 "The system returned an incomplete translation." = "أعاد النظام ترجمة غير مكتملة.";
 "EN → ZH" = "إنجليزي إلى صيني";
@@ -137,3 +137,4 @@
 "Translated %lld / %lld paragraphs" = "تُرجمت %lld / %lld فقرة";
 "Waiting for the first paragraph…" = "في انتظار الفقرة الأولى…";
 "Step %lld / 3" = "المرحلة %lld / 3";
+"Deep Thinking" = "التفكير العميق";

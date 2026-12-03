@@ -111,7 +111,7 @@
 "Optional" = "Optional";
 "Cancel" = "Cancel";
 "Save" = "Save";
-"Model translation sends recognized text to the configured endpoint. The key is stored in Keychain." = "Model translation sends recognized text to the configured endpoint. The key is stored in Keychain.";
+"Model translation sends recognized text to the configured endpoint. The key is saved locally on this Mac." = "Model translation sends recognized text to the configured endpoint. The key is saved locally on this Mac.";
 "System translation runs on this Mac and requires macOS 15 or later. Some languages require a download." = "System translation runs on this Mac and requires macOS 15 or later. Some languages require a download.";
 "Could Not Translate Screenshot" = "Could Not Translate Screenshot";
 "No text was recognized in the screenshot." = "No text was recognized in the screenshot.";
@@ -119,7 +119,7 @@
 "Enter a valid model endpoint and model name. Use HTTPS or a local HTTP endpoint." = "Enter a valid model endpoint and model name. Use HTTPS or a local HTTP endpoint.";
 "The model returned an invalid translation. Check the model configuration and try again." = "The model returned an invalid translation. Check the model configuration and try again.";
 "The translation model request failed." = "The translation model request failed.";
-"Could not access the translation API key in Keychain." = "Could not access the translation API key in Keychain.";
+"Could not read or save the local translation API key." = "Could not read or save the local translation API key.";
 "System translation requires macOS 15 or later. You can configure a custom model in Translation Settings." = "System translation requires macOS 15 or later. You can configure a custom model in Translation Settings.";
 "The system returned an incomplete translation." = "The system returned an incomplete translation.";
 "EN → ZH" = "EN → ZH";
@@ -137,3 +137,4 @@
 "Translated %lld / %lld paragraphs" = "Translated %lld / %lld paragraphs";
 "Waiting for the first paragraph…" = "Waiting for the first paragraph…";
 "Step %lld / 3" = "Step %lld / 3";
+"Deep Thinking" = "Deep Thinking";

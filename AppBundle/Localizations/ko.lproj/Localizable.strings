@@ -111,7 +111,7 @@
 "Optional" = "선택 사항";
 "Cancel" = "취소";
 "Save" = "저장";
-"Model translation sends recognized text to the configured endpoint. The key is stored in Keychain." = "인식한 텍스트를 설정된 API로 보냅니다. 키는 키체인에 저장됩니다.";
+"Model translation sends recognized text to the configured endpoint. The key is saved locally on this Mac." = "인식한 텍스트를 설정된 API로 보냅니다. 키는 이 Mac에 저장됩니다.";
 "System translation runs on this Mac and requires macOS 15 or later. Some languages require a download." = "시스템 번역은 이 Mac에서 실행되며 macOS 15 이상이 필요합니다. 일부 언어는 다운로드해야 합니다.";
 "Could Not Translate Screenshot" = "스크린샷을 번역할 수 없음";
 "No text was recognized in the screenshot." = "스크린샷에서 텍스트를 인식하지 못했습니다.";
@@ -119,7 +119,7 @@
 "Enter a valid model endpoint and model name. Use HTTPS or a local HTTP endpoint." = "유효한 API 엔드포인트와 모델 이름을 입력하세요. HTTPS 또는 로컬 HTTP를 사용하세요.";
 "The model returned an invalid translation. Check the model configuration and try again." = "모델 응답 형식이 잘못되었습니다. 모델 설정을 확인하고 다시 시도하세요.";
 "The translation model request failed." = "번역 모델 요청에 실패했습니다.";
-"Could not access the translation API key in Keychain." = "키체인의 번역 API 키에 접근할 수 없습니다.";
+"Could not read or save the local translation API key." = "로컬 번역 API 키를 읽거나 저장할 수 없습니다.";
 "System translation requires macOS 15 or later. You can configure a custom model in Translation Settings." = "시스템 번역에는 macOS 15 이상이 필요합니다. 번역 설정에서 모델을 구성할 수 있습니다.";
 "The system returned an incomplete translation." = "시스템 번역 결과가 불완전합니다.";
 "EN → ZH" = "영어 → 중국어";
@@ -137,3 +137,4 @@
 "Translated %lld / %lld paragraphs" = "%lld / %lld 문단 번역 완료";
 "Waiting for the first paragraph…" = "첫 문단의 번역을 기다리는 중…";
 "Step %lld / 3" = "단계 %lld / 3";
+"Deep Thinking" = "심층 사고";

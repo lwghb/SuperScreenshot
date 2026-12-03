@@ -1,5 +1,5 @@
 import AppKit
-import Security
+import CryptoKit
 import Vision
 
 enum ScreenshotTranslationDirection: String {
@@ -54,6 +54,7 @@ struct ScreenshotTranslationPreferences {
     var direction: ScreenshotTranslationDirection
     var customTarget: String
     var usesModel: Bool
+    var deepThinking: Bool
     var endpoint: String
     var model: String
 
@@ -61,6 +62,7 @@ struct ScreenshotTranslationPreferences {
         direction = ScreenshotTranslationDirection(rawValue: defaults.string(forKey: "translation.direction") ?? "") ?? .englishToChinese
         customTarget = defaults.string(forKey: "translation.target") ?? "zh-Hans"
         usesModel = defaults.bool(forKey: "translation.usesModel")
+        deepThinking = defaults.bool(forKey: "translation.deepThinking")
         endpoint = defaults.string(forKey: "translation.endpoint") ?? ""
         model = defaults.string(forKey: "translation.model") ?? ""
     }
@@ -69,6 +71,7 @@ struct ScreenshotTranslationPreferences {
         defaults.set(direction.rawValue, forKey: "translation.direction")
         defaults.set(customTarget, forKey: "translation.target")
         defaults.set(usesModel, forKey: "translation.usesModel")
+        defaults.set(deepThinking, forKey: "translation.deepThinking")
         defaults.set(endpoint, forKey: "translation.endpoint")
         defaults.set(model, forKey: "translation.model")
     }
@@ -92,50 +95,78 @@ struct ScreenshotTranslationPreferences {
         return url
     }
 
-    private static func keychainQuery(for endpoint: URL) -> [String: Any] {
-        [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: Bundle.main.bundleIdentifier ?? "SuperScreenshot",
-            kSecAttrAccount as String: "ScreenshotTranslationModel:\(endpoint.absoluteString)",
-        ]
-    }
-
-    static func readKey(for endpoint: URL) throws -> String {
-        var query = keychainQuery(for: endpoint)
-        query[kSecReturnData as String] = true
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        if status == errSecItemNotFound { return "" }
-        guard status == errSecSuccess, let data = result as? Data,
-              let key = String(data: data, encoding: .utf8) else {
-            throw ScreenshotTranslationError.keychain(status)
+    var reasoningProvider: ScreenshotTranslationProvider? {
+        guard let url = try? modelURL() else { return nil }
+        return ScreenshotTranslationProvider.allCases.first { provider in
+            let preset = provider.configuration
+            return url.absoluteString == preset.endpoint
+                && (model == preset.model || provider == .deepSeek && model == "deepseek-v4-pro")
         }
-        return key
     }
 
-    static func saveKey(_ key: String, for endpoint: URL) throws {
-        let keychainQuery = keychainQuery(for: endpoint)
-        if key.isEmpty {
-            let status = SecItemDelete(keychainQuery as CFDictionary)
-            guard status == errSecSuccess || status == errSecItemNotFound else {
-                throw ScreenshotTranslationError.keychain(status)
+    var reasoningParameters: [String: Any] {
+        switch reasoningProvider {
+        case .deepSeek: ["thinking": ["type": deepThinking ? "enabled" : "disabled"]]
+        case .openAI: ["reasoning_effort": deepThinking ? "high" : "none"]
+        case .gemini: ["reasoning_effort": deepThinking ? "high" : "minimal"]
+        case nil: [:]
+        }
+    }
+}
+
+struct ScreenshotTranslationKeyStore {
+    let directory: URL
+
+    static func applicationStore() throws -> Self {
+        guard let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            throw ScreenshotTranslationError.localKeyStorage
+        }
+        return Self(directory: applicationSupport.appendingPathComponent("SuperScreenshot/TranslationCredentials", isDirectory: true))
+    }
+
+    func readKey(for endpoint: URL) throws -> String {
+        do {
+            let data = try Data(contentsOf: file(for: endpoint))
+            guard let key = String(data: data, encoding: .utf8) else {
+                throw ScreenshotTranslationError.localKeyStorage
             }
+            return key
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            return ""
+        } catch {
+            throw ScreenshotTranslationError.localKeyStorage
+        }
+    }
+
+    func saveKey(_ key: String, for endpoint: URL) throws {
+        let manager = FileManager.default
+        let destination = file(for: endpoint)
+        do {
+            if key.isEmpty {
+                try manager.removeItem(at: destination)
+                return
+            }
+            let directoryPermissions = [FileAttributeKey.posixPermissions: NSNumber(value: 0o700)]
+            try manager.createDirectory(at: directory, withIntermediateDirectories: true, attributes: directoryPermissions)
+            try manager.setAttributes(directoryPermissions, ofItemAtPath: directory.path)
+            try Data(key.utf8).write(to: destination, options: .atomic)
+            try manager.setAttributes([.posixPermissions: NSNumber(value: 0o600)], ofItemAtPath: destination.path)
+        } catch let error as CocoaError where key.isEmpty && (error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile) {
             return
+        } catch {
+            throw ScreenshotTranslationError.localKeyStorage
         }
-        let data = Data(key.utf8)
-        let value = [kSecValueData as String: data]
-        var status = SecItemUpdate(keychainQuery as CFDictionary, value as CFDictionary)
-        if status == errSecItemNotFound {
-            var item = keychainQuery
-            item[kSecValueData as String] = data
-            status = SecItemAdd(item as CFDictionary, nil)
-        }
-        guard status == errSecSuccess else { throw ScreenshotTranslationError.keychain(status) }
+    }
+
+    private func file(for endpoint: URL) -> URL {
+        let digest = SHA256.hash(data: Data(endpoint.absoluteString.utf8))
+        let name = digest.map { String(format: "%02x", $0) }.joined()
+        return directory.appendingPathComponent(name + ".key", isDirectory: false)
     }
 }
 
 enum ScreenshotTranslationError: LocalizedError {
-    case noText, invalidImage, systemUnavailable, invalidSystemResponse, invalidModelSettings, invalidModelResponse, modelStatus(Int), keychain(OSStatus)
+    case noText, invalidImage, systemUnavailable, invalidSystemResponse, invalidModelSettings, invalidModelResponse, modelStatus(Int), localKeyStorage
 
     var errorDescription: String? {
         switch self {
@@ -146,7 +177,7 @@ enum ScreenshotTranslationError: LocalizedError {
         case .invalidModelSettings: L("Enter a valid model endpoint and model name. Use HTTPS or a local HTTP endpoint.")
         case .invalidModelResponse: L("The model returned an invalid translation. Check the model configuration and try again.")
         case .modelStatus(let status): "\(L("The translation model request failed.")) (HTTP \(status))"
-        case .keychain(let status): "\(L("Could not access the translation API key in Keychain.")) (\(status))"
+        case .localKeyStorage: L("Could not read or save the local translation API key.")
         }
     }
 }
@@ -242,7 +273,7 @@ enum ScreenshotTranslation {
         report: @MainActor @Sendable (Int) -> Void
     ) async throws -> [String] {
         let url = try preferences.modelURL()
-        let key = try ScreenshotTranslationPreferences.readKey(for: url)
+        let key = try ScreenshotTranslationKeyStore.applicationStore().readKey(for: url)
         let source = preferences.direction.source ?? "automatic detection"
         let target = preferences.direction.target(custom: preferences.customTarget)
         let input = try JSONEncoder().encode(lines.map(\.text))
@@ -257,13 +288,14 @@ enum ScreenshotTranslation {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if !key.isEmpty { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
-        let body: [String: Any] = [
+        var body: [String: Any] = [
             "model": preferences.model,
             "messages": [
                 ["role": "system", "content": system],
                 ["role": "user", "content": String(decoding: input, as: UTF8.self)],
             ],
         ]
+        body.merge(preferences.reasoningParameters) { _, value in value }
         request.httpBody = try JSONSerialization.data(withJSONObject: body.merging(["stream": true]) { _, value in value })
         let (bytes, response) = try await URLSession.shared.bytes(for: request, delegate: RejectTranslationRedirects())
         guard let http = response as? HTTPURLResponse else {

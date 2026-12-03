@@ -111,7 +111,7 @@
 "Optional" = "Optional";
 "Cancel" = "Abbrechen";
 "Save" = "Sichern";
-"Model translation sends recognized text to the configured endpoint. The key is stored in Keychain." = "Erkannter Text wird an den eingestellten API-Endpunkt gesendet. Der Schlüssel liegt im Schlüsselbund.";
+"Model translation sends recognized text to the configured endpoint. The key is saved locally on this Mac." = "Erkannter Text wird an den eingestellten API-Endpunkt gesendet. Der Schlüssel wird auf diesem Mac gespeichert.";
 "System translation runs on this Mac and requires macOS 15 or later. Some languages require a download." = "Die Systemübersetzung läuft lokal und benötigt macOS 15 oder neuer. Manche Sprachen müssen geladen werden.";
 "Could Not Translate Screenshot" = "Screenshot konnte nicht übersetzt werden";
 "No text was recognized in the screenshot." = "Im Screenshot wurde kein Text erkannt.";
@@ -119,7 +119,7 @@
 "Enter a valid model endpoint and model name. Use HTTPS or a local HTTP endpoint." = "Gültigen API-Endpunkt und Modellnamen eingeben. HTTPS oder lokales HTTP verwenden.";
 "The model returned an invalid translation. Check the model configuration and try again." = "Die Modellantwort hat ein ungültiges Format. Einstellungen prüfen und erneut versuchen.";
 "The translation model request failed." = "Anfrage an das Übersetzungsmodell fehlgeschlagen.";
-"Could not access the translation API key in Keychain." = "Kein Zugriff auf den API-Schlüssel im Schlüsselbund.";
+"Could not read or save the local translation API key." = "Der lokale Übersetzungs-API-Schlüssel konnte nicht gelesen oder gespeichert werden.";
 "System translation requires macOS 15 or later. You can configure a custom model in Translation Settings." = "Die Systemübersetzung benötigt macOS 15 oder neuer. In den Einstellungen kann ein eigenes Modell eingerichtet werden.";
 "The system returned an incomplete translation." = "Die Systemübersetzung ist unvollständig.";
 "EN → ZH" = "EN → ZH";
@@ -137,3 +137,4 @@
 "Translated %lld / %lld paragraphs" = "%lld / %lld Absätze übersetzt";
 "Waiting for the first paragraph…" = "Warten auf den ersten Absatz …";
 "Step %lld / 3" = "Schritt %lld / 3";
+"Deep Thinking" = "Tiefes Nachdenken";

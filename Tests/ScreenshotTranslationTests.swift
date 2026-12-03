@@ -34,6 +34,52 @@ final class ScreenshotTranslationTests: XCTestCase {
         }
     }
 
+    func testLocalTranslationKeysArePrivateAndScopedToTheEndpoint() throws {
+        let parent = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let directory = parent.appendingPathComponent("credentials")
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let first = try XCTUnwrap(URL(string: "https://first.example/v1/chat/completions"))
+        let second = try XCTUnwrap(URL(string: "https://second.example/v1/chat/completions"))
+        let store = ScreenshotTranslationKeyStore(directory: directory)
+
+        XCTAssertEqual(try store.readKey(for: first), "")
+        try store.saveKey("first-test", for: first)
+        try store.saveKey("second-test", for: second)
+        XCTAssertEqual(try ScreenshotTranslationKeyStore(directory: directory).readKey(for: first), "first-test")
+        XCTAssertEqual(try store.readKey(for: second), "second-test")
+
+        let manager = FileManager.default
+        XCTAssertEqual(try manager.attributesOfItem(atPath: directory.path)[.posixPermissions] as? Int, 0o700)
+        let files = try manager.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        XCTAssertEqual(files.count, 2)
+        for file in files {
+            XCTAssertEqual(try manager.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int, 0o600)
+        }
+        try store.saveKey("", for: first)
+        try store.saveKey("", for: first)
+        XCTAssertEqual(try store.readKey(for: first), "")
+        XCTAssertEqual(try store.readKey(for: second), "second-test")
+    }
+
+    func testReasoningDefaultsToFastModeAndScopesOptionsToSupportedPresets() throws {
+        let suiteName = "SuperScreenshotTests." + UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var preferences = ScreenshotTranslationPreferences(defaults: defaults)
+        XCTAssertFalse(preferences.deepThinking)
+        preferences.apply(.deepSeek)
+        XCTAssertEqual(preferences.reasoningParameters["thinking"] as? [String: String], ["type": "disabled"])
+        preferences.deepThinking = true
+        XCTAssertEqual(preferences.reasoningParameters["thinking"] as? [String: String], ["type": "enabled"])
+        preferences.apply(.openAI)
+        XCTAssertEqual(preferences.reasoningParameters["reasoning_effort"] as? String, "high")
+        preferences.apply(.gemini)
+        preferences.deepThinking = false
+        XCTAssertEqual(preferences.reasoningParameters["reasoning_effort"] as? String, "minimal")
+        preferences.endpoint = "https://example.com/v1/chat/completions"
+        XCTAssertTrue(preferences.reasoningParameters.isEmpty)
+    }
+
     func testProviderPresetsFillTheCompleteEndpointAndDefaultModel() throws {
         let expected: [(ScreenshotTranslationProvider, String, String)] = [
             (.deepSeek, "https://api.deepseek.com/chat/completions", "deepseek-flash"),

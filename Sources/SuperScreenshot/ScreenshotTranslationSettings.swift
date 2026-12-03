@@ -130,6 +130,13 @@ private struct ScreenshotTranslationSettingsView: View {
                     field("Model name") {
                         TextField(L("Model name"), text: $preferences.model)
                     }
+                    if preferences.reasoningProvider != nil {
+                        field("Deep Thinking") {
+                            Toggle(L("Deep Thinking"), isOn: $preferences.deepThinking)
+                                .toggleStyle(.switch)
+                                .labelsHidden()
+                        }
+                    }
                     field("API key") {
                         SecureField(L("API key"), text: $key, prompt: Text(L("Optional")))
                     }
@@ -222,7 +229,7 @@ private struct ScreenshotTranslationSettingsView: View {
         keyWasLoaded = false
         guard preferences.usesModel, let endpoint = try? preferences.modelURL() else { return }
         do {
-            key = try ScreenshotTranslationPreferences.readKey(for: endpoint)
+            key = try ScreenshotTranslationKeyStore.applicationStore().readKey(for: endpoint)
             keyWasLoaded = true
         } catch {
             errorMessage = error.localizedDescription
@@ -231,7 +238,7 @@ private struct ScreenshotTranslationSettingsView: View {
 
     private var engineDescription: String {
         if preferences.usesModel {
-            return L("Model translation sends recognized text to the configured endpoint. The key is stored in Keychain.")
+            return L("Model translation sends recognized text to the configured endpoint. The key is saved locally on this Mac.")
         }
         return L("System translation runs on this Mac and requires macOS 15 or later. Some languages require a download.")
     }
@@ -243,7 +250,7 @@ private struct ScreenshotTranslationSettingsView: View {
             if preferences.usesModel {
                 let endpoint = try preferences.modelURL()
                 if keyWasLoaded || !key.isEmpty {
-                    try ScreenshotTranslationPreferences.saveKey(
+                    try ScreenshotTranslationKeyStore.applicationStore().saveKey(
                         key.trimmingCharacters(in: .whitespacesAndNewlines), for: endpoint
                     )
                 }
