@@ -77,6 +77,45 @@ struct LauncherInputTests {
         #expect(AppCatalog.matches(model.query, in: [app]).first?.url == app.url)
     }
 
+    @Test func narrowingSearchReplacesRenderedFirstRow() async throws {
+        _ = NSApplication.shared
+        let model = QuickLauncher()
+        defer { model.stop() }
+        let panel = model.prepareForPresentation(in: CGRect(x: 0, y: 0, width: 1440, height: 900))
+        let content = try #require(panel.contentView)
+        let apps = [("便笺", "Stickies"), ("超强截图", "SuperScreenshot")].map { title, name in
+            LaunchApplication(url: URL(fileURLWithPath: "/tmp/" + name + ".app"),
+                              title: title, bundleID: name, names: LaunchApplication.aliases([title, name]))
+        }
+        model.applyCatalog(apps)
+        // Compare the same title/filename region in this run, independent of font and theme.
+        func row(_ query: String) async throws -> Data {
+            model.committedQuery = query
+            try await Task.sleep(nanoseconds: 120_000_000)
+            content.layoutSubtreeIfNeeded()
+            content.displayIfNeeded()
+            let context = try #require(CGContext(data: nil, width: 180, height: 44, bitsPerComponent: 8,
+                bytesPerRow: 720, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.translateBy(x: -150, y: -213)
+            content.layer?.render(in: context)
+            return Data(bytes: try #require(context.data), count: 720 * 44)
+        }
+        let stickies = try await row("s")
+        #expect(model.results.first?.title == "便笺")
+        let narrowed = try await row("su")
+        #expect(model.results.first?.title == "超强截图")
+        let final = try await row("super")
+        try #require(model.results.indices.contains(model.selection))
+        #expect(model.results.count == 1)
+        #expect(model.results[model.selection].url == apps[1].url)
+        _ = try await row("no-such-app")
+        let fresh = try await row("超强截图")
+        #expect(stickies != fresh)
+        #expect(narrowed.elementsEqual(fresh))
+        #expect(final.elementsEqual(fresh))
+    }
+
     @Test func floatingWindowsAreSelectableFrontToBack() {
         _ = NSApplication.shared
         let panels = [100, 300].map { y in

@@ -123,11 +123,17 @@ struct LauncherView: View {
                                         if index == model.selection { Image(systemName: "return").foregroundColor(.secondary) }
                                     }.padding(.horizontal, 16).frame(height: 52).contentShape(Rectangle())
                                     .background(RoundedRectangle(cornerRadius: 11).fill(index == model.selection ? Color.accentColor.opacity(0.22) : Color.clear))
-                                }.id(index)
+                                }
                             }
                         }.padding(10)
-                    }.onChange(of: model.selection) { scroll.scrollTo($0) }
-                    .onChange(of: model.query) { _ in scroll.scrollTo(0, anchor: .top) }
+                    }.onChange(of: model.selection) { index in
+                        // Use ForEach's URL identity for scrolling too. An index can
+                        // refer to an entirely different app on the next keystroke.
+                        if model.results.indices.contains(index) { scroll.scrollTo(model.results[index].url) }
+                    }
+                    .onChange(of: model.query) { _ in
+                        if let first = model.results.first { scroll.scrollTo(first.url, anchor: .top) }
+                    }
                 }
             }
         }

@@ -166,3 +166,4 @@
 - HistoryAge 按复制时刻计算显示单位和下一次变化时间。HistoryAgeLabel 只在面板展示期间挂载，用可取消的 SwiftUI task 等待该边界，不用全局秒级刷新。
 - LauncherSurface 在 NSHostingView 之外留 40 点绘制空间，以固定圆角遮罩和旋转的 CAGradientLayer 实现流光，显示、隐藏与减少动态效果控制动画。LauncherPanel.bodyFrame 供截图吸附和预览定位使用。HistoryCard.cardBackground 绘制低饱和选中底色与淡蓝光晕。首尾留白位于卡片的滚动定位范围内，避免 scrollTo 切掉留白。HistoryWheelTests 验证尺寸、命中区域和动画开关。
 - LauncherDragArea 将指定标题区域的鼠标按下交给 NSWindow.performDrag。QuickLauncher.endPresentation 通过 rememberDrag 按屏幕可用区域在内存保留主体原点，preparedPanel 恢复后外扩光晕。LauncherInputTests 检查区域命中、多屏定位和边界。AppDelegate.menuWillOpen 读取 launcher.enabled 更新菜单项状态，StatusMenuTests 覆盖启用与关闭。
+- LauncherView.results 的 ForEach 和 ScrollViewReader 统一使用应用 URL 标识，序号仅表示当前选中位置。LauncherInputTests.narrowingSearchReplacesRenderedFirstRow 比较逐字过滤与直接搜索时首行渲染结果，避免旧行复用。

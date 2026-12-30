@@ -285,6 +285,11 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
+    func applyCatalog(_ list: [LaunchApplication]) {
+        apps = list
+        if searching { refreshResults(preserveSelection: true) }
+    }
+
     private func scanIfNeeded() {
         guard !indexing, Date().timeIntervalSince(lastScan) > 30 else { return }
         indexing = true
@@ -295,15 +300,13 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
                     guard initial else { return }
                     DispatchQueue.main.async { [weak self] in
                         guard let self, indexing, apps.count < partial.count else { return }
-                        apps = partial
-                        if searching { refreshResults(preserveSelection: true) }
+                        applyCatalog(partial)
                     }
                 }
             }.value
-            apps = list
+            applyCatalog(list)
             lastScan = Date()
             indexing = false
-            if searching { refreshResults(preserveSelection: true) }
         }
     }
 
