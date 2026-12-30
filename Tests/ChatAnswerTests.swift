@@ -46,3 +46,18 @@ struct ChatAnswerTests {
         #expect(QuickCommand.parse("gg", engines: []) == .web(URL(string: "https://www.google.com")!))
     }
 }
+
+extension ChatAnswerTests {
+    @Test func downloadCSV() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let date = Date()
+        let rows = [["方案","价格","备注"], ["A,\"B\"", "-10", " =2+2"]]
+        let first = try ChatTableExport.save(rows, in: directory, date: date)
+        let second = try ChatTableExport.save([["other"]], in: directory, date: date)
+        #expect(first != second && first.pathExtension == "csv")
+        let csv = String(decoding: try Data(contentsOf: first), as: UTF8.self)
+        #expect(csv == "\u{FEFF}\"方案\",\"价格\",\"备注\"\r\n\"A,\"\"B\"\"\",\"-10\",\"' =2+2\"\r\n")
+    }
+}

@@ -99,6 +99,45 @@ private struct AnswerTable: View {
     let rules: [String]
     @Environment(\.colorScheme) private var scheme
 
+    @State private var hovered = false
+    @State private var saving = false
+    @State private var result: Result<URL, Error>?
+
+    private var downloadButton: some View {
+        let icon: String
+        let hint: String
+        switch result {
+        case .success(let url):
+            icon = "checkmark"
+            hint = url.path
+        case .failure(let error):
+            icon = "exclamationmark.triangle"
+            hint = error.localizedDescription
+        case nil:
+            icon = "arrow.down.to.line"
+            hint = L("下载表格 (CSV)")
+        }
+        return Button {
+            saving = true
+            Task { @MainActor [rows] in
+                result = await Task.detached(priority: .userInitiated) {
+                    try ChatTableExport.save(rows)
+                }.result
+                saving = false
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                result = nil
+            }
+        } label: {
+            Image(systemName: icon).font(.system(size: 14, weight: .semibold))
+                .foregroundColor(scheme == .dark ? .cyan : .blue)
+                .frame(width: 29, height: 29)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.blue.opacity(0.14)))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).disabled(saving || result != nil)
+        .help(hint).accessibilityLabel(Text(hint))
+    }
+
     private func alignment(_ column: Int) -> Alignment {
         guard rules[column].hasSuffix(":") else { return .leading }
         return rules[column].hasPrefix(":") ? .center : .trailing
@@ -131,11 +170,35 @@ private struct AnswerTable: View {
                     .overlay(alignment: .bottom) { Divider() }
                 }
             }
+            .overlay {
+                // Draw once across the entire table, including wrapped rows.
+                HStack(spacing: 0) {
+                    ForEach(widths.indices, id: \.self) { column in
+                        Color.clear.frame(width: widths[column])
+                            .overlay(alignment: .trailing) {
+                                if column < widths.count - 1 {
+                                    Rectangle().fill(Color.primary.opacity(0.19)).frame(width: 1)
+                                }
+                            }
+                    }
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
             .clipShape(RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.primary.opacity(0.14)))
             .padding(.bottom, 8)
         }
         .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: total, alignment: .leading)
+        .padding(.top, 35)
+        .overlay(alignment: .topTrailing) {
+            downloadButton
+                .opacity(hovered || saving || result != nil ? 1 : 0)
+                .allowsHitTesting(hovered)
+        }
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
         .preference(key: AnswerExtent.self, value: CGSize(width: total, height: 0))
     }
 }
