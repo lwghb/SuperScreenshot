@@ -15,8 +15,8 @@ enum ChatFailure: Error, Equatable {
     }
 }
 
-struct ChatTurn: Identifiable, Sendable {
-    let id = UUID()
+struct ChatTurn: Identifiable, Sendable, Codable {
+    var id = UUID()
     let question: String
     var answer = ""
     var complete = false

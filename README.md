@@ -46,9 +46,11 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 
 #### 网页搜索与问答
 
-在快捷框输入命令，按回车执行。输入 `bd 天气` 或 `g SwiftUI` 用默认浏览器搜索，单独输入 `bd` 打开百度首页。齿轮 → 网页搜索可设置自定义指令，例如关键词 `wk` 和网址 `https://zh.wikipedia.org/w/index.php?search={query}`。
+在快捷框输入命令，按回车执行。输入 `bd 天气` 或 `gg SwiftUI` 用默认浏览器搜索，单独输入 `bd` 打开百度首页。齿轮 → 网页搜索可设置自定义指令，例如关键词 `wk` 和网址 `https://zh.wikipedia.org/w/index.php?search={query}`。
 
-输入 `ds` 打开或返回 DeepSeek 问答框。输入 `ds 如何整理笔记` 将替换现有对话并发送问题。请在问答框内继续追问。先在翻译设置中配置 DeepSeek 官方 API Key。只在主动发送后提交问题与本轮对话上下文，关闭问答框会清空对话。
+输入 `ds 如何整理笔记` 并回车，DeepSeek 在原快捷窗口内回答。单独输入 `ds` 可展开空白问答区。底部继续追问，Shift+回车换行。翻译设置中配置 DeepSeek 官方 API Key。只在主动发送后提交问题与本轮对话上下文，修改顶部查询或关闭面板会停止生成。齿轮 → 问答历史可恢复对话继续追问、删除单条记录或确认清空。对话以未另加密的文件保存在本机，不保存未发送的草稿。
+
+输入 `db 盗梦空间` 并停顿 450 毫秒，片名会发送到豆瓣，显示海报、评分、评价人数和简介。悬停海报放大，点击标题或海报打开详情。命令提示位于快捷启动设置底部。
 
 ### 系统要求
 
@@ -100,7 +102,9 @@ Clipboard history is separately opt-in. Use the mouse wheel over history to scro
 
 #### Web search and chat
 
-Press Return after `bd weather` or `g SwiftUI` to search in the default browser. Use the gear → Web search to add a keyword and an HTTPS URL containing `{query}`. Type `ds` to open or resume DeepSeek chat. A command such as `ds Explain SwiftUI` replaces the current chat and sends the question. Ask follow-ups in the chat window. Set your DeepSeek API key in Translation Settings. Only submitted text and completed turns from this session are sent. Closing the chat clears it.
+Press Return after `bd weather` or `gg SwiftUI` to search in the default browser. Use the gear → Web search to add a keyword and an HTTPS URL containing `{query}`. Use `ds Explain SwiftUI` for inline DeepSeek answers. Enter sends a follow-up and Shift+Enter inserts a line break. Set the DeepSeek API key in Translation Settings. Only submitted text and completed turns are sent. Editing the search or hiding the panel stops generation. Open the gear → Chat history to resume, delete or clear local conversations. Files have no additional encryption. Unsent drafts are not saved.
+
+Type `db Inception` to automatically send the title to Douban after a 450 ms pause. Hover over a poster to enlarge it or click through to its page. Command hints appear at the bottom of launcher settings.
 
 ### Requirements
 

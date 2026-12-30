@@ -6,11 +6,19 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     @Published private(set) var presented = false
     // Keep provisional IME text out of the field binding.
     @Published var committedQuery = "" {
-        didSet { if query != committedQuery { query = committedQuery } }
+        didSet {
+            if query != committedQuery { query = committedQuery }
+            if presented && !settings, case let .movie(title) = command, !title.isEmpty,
+               movies?.title != title { beginMovies(title, delayed: true) }
+        }
     }
     @Published var query = "" {
         didSet {
             guard oldValue != query else { return }
+            if case .movie(let text) = command, !text.isEmpty, movies != nil {
+                movies?.stop()
+                movies = nil
+            } else { collapseDetails() }
             panel?.wheel.stop()
             cancelPreview()
             selection = 0
@@ -33,7 +41,33 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     @Published var settings = false
     @Published var editingEngines = false
     @Published private(set) var engines: [WebEngine] = []
-    var askDeepSeek: ((String) -> Void)?
+    @Published private(set) var movies: MovieLookup?
+    @Published private(set) var chat: ChatSession?
+    private var compactFrame: CGRect?
+    @Published var browsingChats = false
+    let chatHistory: ChatHistory
+    lazy var makeChat: () -> ChatSession = { [chatHistory] in ChatSession(history: chatHistory) }
+
+    func showChatHistory() {
+        cancelRecordingKey()
+        collapseDetails()
+        settings = true
+        browsingChats = true
+    }
+
+    func resumeChat(_ id: UUID) {
+        let token = session
+        chatHistory.load(id) { [weak self] record in
+            guard let self, session == token, browsingChats else { return }
+            browsingChats = false
+            settings = false
+            committedQuery = "ds"
+            chat = ChatSession(history: chatHistory, record: record)
+            expandPanel()
+        }
+    }
+
+    var configureDeepSeek: (() -> Void)?
     var openWeb: (URL) -> Bool = { NSWorkspace.shared.open($0) }
     var command: QuickCommand? { QuickCommand.parse(query, engines: engines) }
 
@@ -49,10 +83,56 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         switch command {
         case .web(let url):
             if openWeb(url) { hide() } else { errorText = L("无法打开网页") }
+        case .movie(let title):
+            beginMovies(title, delayed: false)
         case .chat(let question):
-            hide()
-            askDeepSeek?(question)
+            guard chat == nil else { return }
+            cancelPreview()
+            panel?.wheel.stop()
+            let conversation = makeChat()
+            chat = conversation
+            expandPanel()
+            if !question.isEmpty {
+                conversation.draft = question
+                conversation.send()
+            }
         }
+    }
+
+    private func beginMovies(_ title: String, delayed: Bool) {
+        movies?.stop()
+        let lookup = MovieLookup(title)
+        movies = lookup
+        expandPanel()
+        lookup.run(delayed: delayed)
+    }
+
+    private func expandPanel() {
+        guard compactFrame == nil else { return }
+        if let panel, let screen = panel.screen ?? NSScreen.main {
+            let area = screen.visibleFrame.insetBy(dx: 10, dy: 10)
+            let body = panel.bodyFrame
+            compactFrame = body
+            let height = min(530, area.height)
+            let y = max(area.minY, min(body.maxY - height, area.maxY - height))
+            panel.resizeBody(CGRect(x: body.minX, y: y, width: body.width, height: height))
+        }
+    }
+
+    func collapseDetails() {
+        guard chat != nil || movies != nil || compactFrame != nil else { return }
+        movies?.stop()
+        movies = nil
+        chat?.reset()
+        chat = nil
+        if let panel, let original = compactFrame {
+            var target = original
+            if panel.dragOrigin != nil {
+                target.origin = CGPoint(x: panel.bodyFrame.minX, y: panel.bodyFrame.maxY - original.height)
+            }
+            panel.resizeBody(target)
+        }
+        compactFrame = nil
     }
     @Published var errorText: String?
     var canShow: () -> Bool = { true }
@@ -78,7 +158,8 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     private static let historyKey = "launcher.history"
 
     init(preferences: UserDefaults = .standard, board: NSPasteboard = .general,
-         archive: ClipboardArchive = ClipboardArchive()) {
+         archive: ClipboardArchive = ClipboardArchive(), chatHistory: ChatHistory = ChatHistory()) {
+        self.chatHistory = chatHistory
         self.preferences = preferences
         self.board = board
         self.archive = archive
@@ -402,7 +483,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         p.delegate = self
         p.launcher = self
         p.acceptsMouseMovedEvents = true
-        let hosted = NSHostingView(rootView: LauncherView(model: self).frame(width: w, height: h))
+        let hosted = NSHostingView(rootView: LauncherView(model: self).frame(maxWidth: .infinity, maxHeight: .infinity))
         p.contentView = LauncherSurface(content: hosted, size: frame.size)
         panel = p
         p.contentView?.layoutSubtreeIfNeeded()
@@ -438,6 +519,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func endPresentation() {
+        collapseDetails()
         if let panel, let screen = panel.screen { rememberDrag(panel, in: screen.visibleFrame) }
         if presented { presented = false }
         session += 1
@@ -450,6 +532,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         panel?.endEditing(for: nil)
         if !committedQuery.isEmpty { committedQuery = "" }
         if !query.isEmpty { query = "" }
+        if browsingChats { browsingChats = false }
         if editingEngines { editingEngines = false }
         if settings { settings = false }
     }
@@ -477,11 +560,13 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
             return true
         }
         if event.keyCode == 53 {
+            if movies?.preview != nil { movies?.showPoster(nil); return true }
+            if browsingChats { browsingChats = false; return true }
             if editingEngines { editingEngines = false; return true }
             if settings && enabled { returnToSearch() } else { hide() }
             return true
         }
-        guard !settings, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty else { return false }
+        guard chat == nil, !settings, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty else { return false }
         if (event.keyCode == 36 || event.keyCode == 76), let command {
             if !event.isARepeat { executeCommand(command) }
             return true
@@ -567,6 +652,10 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
 
 final class LauncherPanel: NSPanel {
     weak var launcher: QuickLauncher?
+    func resizeBody(_ rect: CGRect) {
+        setFrame(rect.insetBy(dx: -LauncherSurface.inset, dy: -LauncherSurface.inset), display: true)
+    }
+
     var dragOrigin: CGPoint?
     var bodyFrame: CGRect {
         frame.insetBy(dx: LauncherSurface.inset, dy: LauncherSurface.inset)
@@ -608,7 +697,7 @@ final class LauncherPanel: NSPanel {
         // the field editor or write the provisional string into its binding.
         DispatchQueue.main.async { [weak self] in
             guard let self, let editor = firstResponder as? NSTextView,
-                  let launcher, !launcher.settings, launcher.query != editor.string else { return }
+                  editor.isFieldEditor, let launcher, !launcher.settings, launcher.query != editor.string else { return }
             launcher.query = editor.string
         }
     }
@@ -628,7 +717,8 @@ final class LauncherPanel: NSPanel {
         }
         if event.type == .scrollWheel, let launcher {
             launcher.cancelPreview()
-            if !launcher.settings, !launcher.searching, !launcher.history.isEmpty,
+            launcher.movies?.showPoster(nil)
+            if launcher.chat == nil, !launcher.settings, !launcher.searching, !launcher.history.isEmpty,
                let hit = contentView?.hitTest(event.locationInWindow),
                let view = (hit as? NSScrollView) ?? hit.enclosingScrollView,
                wheel.move(view, x: event.scrollingDeltaX, y: event.scrollingDeltaY,

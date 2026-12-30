@@ -30,6 +30,9 @@ struct LauncherSettings: View {
                             .font(.system(size: 12)).lineLimit(2)
                     }
                 }
+                Button { model.showChatHistory() } label: {
+                    Label(L("问答历史"), systemImage: "clock.arrow.circlepath").font(.system(size: 13)).foregroundColor(.blue)
+                }
                 Button {
                     model.cancelRecordingKey()
                     model.editingEngines = true
@@ -41,7 +44,7 @@ struct LauncherSettings: View {
                         .padding(.horizontal, 16).frame(height: 28)
                         .background(RoundedRectangle(cornerRadius: 8).fill(Color.blue))
                 }
-            }.frame(height: 62)
+            }.frame(height: 56)
             VStack(spacing: 0) {
                 settingRow(icon: "bolt.fill", color: .blue, name: L("快捷启动"),
                            detail: L("在任意应用中唤起搜索和剪贴板"),
@@ -64,14 +67,24 @@ struct LauncherSettings: View {
                             if model.recordingKey { model.cancelRecordingKey() } else { model.beginRecordingKey() }
                         }
                     }.padding(3).background(RoundedRectangle(cornerRadius: 9).fill(Color.secondary.opacity(0.13)))
-                }.padding(.horizontal, 16).frame(height: 53)
+                }.padding(.horizontal, 16).frame(height: 48)
             }.background(surface)
             Spacer().frame(height: 12)
             settingRow(icon: "doc.on.clipboard.fill", color: Color(red: 0.02, green: 0.63, blue: 0.57),
                        name: L("剪贴板历史"), detail: L("仅本机保存 · 最近 60 条 · 最长 7 天 · 上限 100 MB"),
                        value: Binding(get: { model.recording }, set: { model.setRecording($0) }))
                 .background(surface)
-        }.padding(.horizontal, 22).padding(.bottom, 18).frame(maxWidth: .infinity, maxHeight: .infinity)
+            HStack(spacing: 16) {
+                ForEach(["bd", "gg", "ds", "db"], id: \.self) { key in
+                    HStack(spacing: 6) {
+                        Text(verbatim: key).font(.system(size: 12, weight: .semibold, design: .monospaced))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.08)))
+                        Text(verbatim: ["bd": L("百度"), "gg": "Google", "ds": "DeepSeek", "db": L("豆瓣评分")][key] ?? "")
+                    }
+                }
+            }.font(.system(size: 12)).foregroundColor(.secondary).frame(height: 42)
+        }.padding(.horizontal, 22).padding(.bottom, 8).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func settingRow(icon: String, color: Color, name: String, detail: String, value: Binding<Bool>) -> some View {
@@ -86,7 +99,7 @@ struct LauncherSettings: View {
             }
             Spacer()
             Toggle(name, isOn: value).toggleStyle(LauncherSwitch())
-        }.padding(.horizontal, 16).frame(height: 73)
+        }.padding(.horizontal, 16).frame(height: 64)
     }
 
     private func choice(_ label: String, selected: Bool, action: @escaping () -> Void) -> some View {

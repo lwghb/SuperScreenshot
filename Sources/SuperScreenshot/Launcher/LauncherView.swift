@@ -8,7 +8,8 @@ struct LauncherView: View {
 
     var body: some View {
         Group {
-            if model.editingEngines { WebEngineSettings(model: model) }
+            if model.browsingChats { ChatHistoryView(store: model.chatHistory, model: model) }
+            else if model.editingEngines { WebEngineSettings(model: model) }
             else if model.settings { LauncherSettings(model: model) }
             else { home }
         }
@@ -16,9 +17,9 @@ struct LauncherView: View {
         .background(scheme == .dark ? Color(red: 0.125, green: 0.142, blue: 0.19) : Color(red: 0.95, green: 0.965, blue: 0.992))
         .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous).stroke(Color.primary.opacity(0.11)))
-        .onAppear { if !model.settings { DispatchQueue.main.async { focused = true } } }
-        .onChange(of: model.presented) { shown in if shown && !model.settings { focused = true } }
-        .onChange(of: model.settings) { if !$0 { focused = true } }
+        .onAppear { DispatchQueue.main.async { if !model.settings && model.chat == nil { focused = true } } }
+        .onChange(of: model.presented) { shown in if shown && !model.settings && model.chat == nil { focused = true } }
+        .onChange(of: model.settings) { if !$0 && model.chat == nil { focused = true } }
     }
 
     private var home: some View {
@@ -26,9 +27,10 @@ struct LauncherView: View {
             HStack(spacing: 14) {
                 Image(systemName: "magnifyingglass").foregroundColor(.secondary).font(.system(size: 22))
                     .overlay(LauncherDragArea().padding(-10))
-                TextField(L("搜索应用 · bd 百度 · g Google · ds 提问"), text: $model.committedQuery)
+                TextField("", text: $model.committedQuery).accessibilityLabel(L("搜索应用…"))
                     .textFieldStyle(.plain).font(.system(size: 21)).focused($focused)
                 Button {
+                    model.collapseDetails()
                     model.cancelPreview()
                     model.settings = true
                 } label: {
@@ -39,44 +41,61 @@ struct LauncherView: View {
                 .overlay(alignment: .top) { LauncherDragArea().frame(height: 16) }
                 .overlay(alignment: .bottom) { LauncherDragArea().frame(height: 16) }
             Divider()
-            Group {
-                if let command = model.command {
-                    Button { model.executeCommand(command) } label: {
-                        Label(command.title, systemImage: command.icon)
-                            .font(.system(size: 16, weight: .medium))
-                            .padding(.horizontal, 20).frame(maxWidth: .infinity, alignment: .leading)
-                            .frame(height: 54).background(RoundedRectangle(cornerRadius: 11).fill(Color.accentColor.opacity(0.18)))
-                            .contentShape(Rectangle())
-                    }.padding(12).frame(maxHeight: .infinity, alignment: .top)
-                } else if model.searching { results }
-                else { clipboard }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            Divider()
-            HStack(spacing: 6) {
-                if let error = model.errorText {
-                    Button { model.errorText = nil } label: { Label(error, systemImage: "xmark.circle") }.foregroundColor(.red)
-                } else if let command = model.command {
-                    Text(command.keywordHint)
-                } else if model.searching {
-                    Text(LF("%ld 个结果", model.results.count))
-                } else {
-                    Button { model.setRecording(!model.recording) } label: {
-                        Label(model.recording ? L("剪贴板记录中") : L("启用剪贴板历史"),
-                              systemImage: model.recording ? "pause.circle" : "play.circle")
-                    }.help(model.recording ? L("暂停记录") : L("启用剪贴板历史"))
-                }
-                Spacer()
-                Group {
-                    if model.command == nil {
-                        Text(model.searching ? "↑" : "←").keyBadge()
-                        Text(model.searching ? "↓" : "→").keyBadge()
-                        Text(L("选择")).padding(.trailing, 10)
-                    }
-                    Text("↵").keyBadge()
-                    Text(model.command?.action ?? (model.searching ? L("打开") : L("复制并收起")))
-                }
-            }.font(.system(size: 12)).foregroundColor(.secondary).padding(.horizontal, 22).frame(height: 44)
+            if let movies = model.movies {
+                MovieResults(lookup: movies) { model.executeCommand(.web($0)) }
+            } else if let chat = model.chat {
+                InlineChat(chat: chat, history: { model.showChatHistory() }, newChat: {
+                    model.collapseDetails()
+                    model.committedQuery = "ds "
+                    DispatchQueue.main.async { focused = true }
+                }, configure: {
+                    model.hide()
+                    model.configureDeepSeek?()
+                })
+            } else {
+                standardContent
+            }
         }
+    }
+
+    @ViewBuilder private var standardContent: some View {
+        Group {
+            if let command = model.command {
+                Button { model.executeCommand(command) } label: {
+                    Label(command.title, systemImage: command.icon)
+                        .font(.system(size: 16, weight: .medium))
+                        .padding(.horizontal, 20).frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: 54).background(RoundedRectangle(cornerRadius: 11).fill(Color.accentColor.opacity(0.18)))
+                        .contentShape(Rectangle())
+                }.padding(12).frame(maxHeight: .infinity, alignment: .top)
+            } else if model.searching { results }
+            else { clipboard }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity)
+        Divider()
+        HStack(spacing: 6) {
+            if let error = model.errorText {
+                Button { model.errorText = nil } label: { Label(error, systemImage: "xmark.circle") }.foregroundColor(.red)
+            } else if let command = model.command {
+                Text(command.keywordHint)
+            } else if model.searching {
+                Text(LF("%ld 个结果", model.results.count))
+            } else {
+                Button { model.setRecording(!model.recording) } label: {
+                    Label(model.recording ? L("剪贴板记录中") : L("启用剪贴板历史"),
+                          systemImage: model.recording ? "pause.circle" : "play.circle")
+                }.help(model.recording ? L("暂停记录") : L("启用剪贴板历史"))
+            }
+            Spacer()
+            Group {
+                if model.command == nil {
+                    Text(model.searching ? "↑" : "←").keyBadge()
+                    Text(model.searching ? "↓" : "→").keyBadge()
+                    Text(L("选择")).padding(.trailing, 10)
+                }
+                Text("↵").keyBadge()
+                Text(model.command?.action ?? (model.searching ? L("打开") : L("复制并收起")))
+            }
+        }.font(.system(size: 12)).foregroundColor(.secondary).padding(.horizontal, 22).frame(height: 44)
     }
 
     private var clipboard: some View {
@@ -260,6 +279,7 @@ struct LauncherDragArea: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             guard let panel = window as? LauncherPanel else { return }
             panel.launcher?.cancelPreview()
+            panel.launcher?.movies?.showPoster(nil)
             panel.wheel.stop()
             panel.dragOrigin = panel.bodyFrame.origin
             panel.performDrag(with: event)
@@ -270,6 +290,7 @@ struct LauncherDragArea: NSViewRepresentable {
 private extension QuickCommand {
     var title: String {
         switch self {
+        case .movie: L("豆瓣评分")
         case .chat(let prompt): prompt.isEmpty ? L("打开 DeepSeek 问答") : L("发送给 DeepSeek")
         case .web(let url): LF("在浏览器打开 %@", url.host ?? "")
         }
@@ -277,6 +298,7 @@ private extension QuickCommand {
     var keywordHint: String {
         switch self {
         case .web: L("网页搜索")
+        case .movie: L("豆瓣评分")
         case .chat: "DeepSeek"
         }
     }
@@ -286,6 +308,7 @@ private extension QuickCommand {
     }
     var icon: String {
         switch self {
+        case .movie: "film"
         case .chat: "bubble.left.and.bubble.right"
         case .web: "globe"
         }

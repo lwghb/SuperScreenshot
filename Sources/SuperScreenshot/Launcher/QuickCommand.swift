@@ -7,7 +7,7 @@ struct WebEngine: Codable, Equatable, Identifiable {
 
     static let builtins = [
         WebEngine(keyword: "bd", template: "https://www.baidu.com/s?wd={query}"),
-        WebEngine(keyword: "g", template: "https://www.google.com/search?q={query}")
+        WebEngine(keyword: "gg", template: "https://www.google.com/search?q={query}")
     ]
 
     func destination(_ text: String) -> URL? {
@@ -24,7 +24,7 @@ struct WebEngine: Codable, Equatable, Identifiable {
 
     func valid(among others: [WebEngine]) -> Bool {
         keyword.range(of: "^[a-z][a-z0-9_-]{0,19}$", options: .regularExpression) != nil &&
-        keyword != "ds" && !(Self.builtins + others).contains { $0.keyword == keyword } &&
+        keyword != "ds" && keyword != "db" && !(Self.builtins + others).contains { $0.keyword == keyword } &&
         destination("test") != nil
     }
 }
@@ -32,12 +32,14 @@ struct WebEngine: Codable, Equatable, Identifiable {
 enum QuickCommand: Equatable {
     case web(URL)
     case chat(String)
+    case movie(String)
 
     static func parse(_ input: String, engines: [WebEngine]) -> Self? {
         let parts = input.split(maxSplits: 1, whereSeparator: { $0.isWhitespace })
         guard let first = parts.first else { return nil }
         let key = first.lowercased()
         let body = parts.count == 2 ? String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        if key == "db" { return .movie(body) }
         if key == "ds" { return .chat(body) }
         if body.isEmpty && key == "bd" { return .web(URL(string: "https://www.baidu.com")!) }
         guard !body.isEmpty, let engine = (WebEngine.builtins + engines).first(where: { $0.keyword == key }),

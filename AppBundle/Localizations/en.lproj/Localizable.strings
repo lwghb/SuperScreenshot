@@ -188,7 +188,6 @@
 "已停止" = "Stopped";
 "已达到回答长度限制" = "Answer length limit reached";
 "打开 DeepSeek 问答" = "Open DeepSeek chat";
-"搜索应用 · bd 百度 · g Google · ds 提问" = "Find apps · bd Baidu · g Google · ds Ask";
 "新对话" = "New chat";
 "无法打开网页" = "Cannot open page";
 "添加" = "Add";
@@ -202,3 +201,19 @@
 "重试" = "Retry";
 "问题最多 8000 字" = "Questions can contain up to 8,000 characters";
 "在浏览器打开 %@" = "Open %@ in browser";
+"继续追问…" = "Ask a follow-up…";
+"请输入电影或电视剧名称（最多 200 字）" = "Enter a film or series title (up to 200 characters)";
+"未找到相关影视作品" = "No films or series found";
+"豆瓣查询失败，请重试" = "Douban search failed. Try again.";
+"豆瓣评分" = "Douban ratings";
+"刷新" = "Refresh";
+"在浏览器打开" = "Open in browser";
+"%@ 人评价" = "%@ ratings";
+"评分暂不可用" = "Rating unavailable";
+"暂无评分" = "Not yet rated";
+"剧情简介" = "Synopsis";
+"百度" = "Baidu";
+"问答历史" = "Chat history";
+"确认清空" = "Confirm clear";
+"问答历史操作失败" = "Could not access chat history";
+"暂无问答记录" = "No chats yet";

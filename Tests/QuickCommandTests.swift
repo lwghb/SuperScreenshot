@@ -9,7 +9,7 @@ struct QuickCommandTests {
         #expect(QuickCommand.parse("DS  怎么做？ ", engines: []) == .chat("怎么做？"))
         #expect(QuickCommand.parse("dsfile", engines: []) == nil)
         #expect(QuickCommand.parse("bd", engines: []) == .web(URL(string: "https://www.baidu.com")!))
-        for (key, host) in [("bd", "www.baidu.com"), ("G", "www.google.com")] {
+        for (key, host) in [("bd", "www.baidu.com"), ("GG", "www.google.com")] {
             let text = "中文 a+b & ?/#=%"
             guard case let .web(url) = QuickCommand.parse(key + " " + text, engines: []) else {
                 Issue.record("Expected browser command")
@@ -30,7 +30,7 @@ struct QuickCommandTests {
         let engine = WebEngine(keyword: "wk", template: template)
         #expect(engine.valid(among: []))
         #expect(!engine.valid(among: [engine]))
-        for word in ["bd", "ds", "g", "a b"] {
+        for word in ["bd", "ds", "gg", "db", "a b"] {
             #expect(!WebEngine(keyword: word, template: template).valid(among: []))
         }
         for bad in ["file:///{query}", "https://{query}.test/", "https://u:p@test/{query}", "https://example.org"] {
@@ -40,20 +40,20 @@ struct QuickCommandTests {
         model.saveEngines([engine])
         #expect(QuickLauncher(preferences: defaults).engines == [engine])
         var visited: [URL] = []
-        var asked: [String] = []
+        #expect(QuickCommand.parse("g test", engines: []) == nil)
         model.openWeb = { visited.append($0); return true }
-        model.askDeepSeek = { asked.append($0) }
+        model.makeChat = { ChatSession { _, _, receive in await receive("OK") } }
         let enter = try #require(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
             timestamp: 0, windowNumber: 0, context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
             isARepeat: false, keyCode: 36))
         model.committedQuery = "wk cats"
-        #expect(visited.isEmpty && asked.isEmpty)
+        #expect(visited.isEmpty && model.chat == nil)
         #expect(model.handleKey(enter))
         #expect(visited.first?.absoluteString == "https://example.org/find?q=cats")
         model.committedQuery = "ds test"
-        #expect(asked.isEmpty)
+        #expect(model.chat == nil)
         #expect(model.handleKey(enter))
-        #expect(asked == ["test"] && visited.count == 1)
+        #expect(model.chat?.turns.first?.question == "test" && visited.count == 1)
         model.saveEngines([])
         #expect(QuickLauncher(preferences: defaults).engines.isEmpty)
     }

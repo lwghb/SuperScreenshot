@@ -36,7 +36,10 @@ struct HistoryWheelTests {
         #expect(motion.target == nil)
     }
 
-    @MainActor @Test func wheelOverHistoryMovesOnlyTheStrip() async throws {
+}
+
+extension LauncherInputTests {
+    @Test func wheelOverHistoryMovesOnlyTheStrip() async throws {
         _ = NSApplication.shared
         let name = UUID().uuidString
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)

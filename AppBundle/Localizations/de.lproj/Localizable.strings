@@ -188,7 +188,6 @@
 "已停止" = "Gestoppt";
 "已达到回答长度限制" = "Antwortlänge erreicht";
 "打开 DeepSeek 问答" = "DeepSeek-Chat öffnen";
-"搜索应用 · bd 百度 · g Google · ds 提问" = "Apps suchen · bd Baidu · g Google · ds Fragen";
 "新对话" = "Neuer Chat";
 "无法打开网页" = "Seite lässt sich nicht öffnen";
 "添加" = "Hinzufügen";
@@ -202,3 +201,19 @@
 "重试" = "Erneut versuchen";
 "问题最多 8000 字" = "Maximal 8000 Zeichen pro Frage";
 "在浏览器打开 %@" = "%@ im Browser öffnen";
+"继续追问…" = "Nachfrage stellen…";
+"请输入电影或电视剧名称（最多 200 字）" = "Film- oder Serientitel eingeben (max. 200 Zeichen)";
+"未找到相关影视作品" = "Keine Filme oder Serien gefunden";
+"豆瓣查询失败，请重试" = "Douban-Suche fehlgeschlagen. Erneut versuchen.";
+"豆瓣评分" = "Douban-Bewertungen";
+"刷新" = "Aktualisieren";
+"在浏览器打开" = "Im Browser öffnen";
+"%@ 人评价" = "%@ Bewertungen";
+"评分暂不可用" = "Bewertung nicht verfügbar";
+"暂无评分" = "Noch keine Bewertung";
+"剧情简介" = "Handlung";
+"百度" = "Baidu";
+"问答历史" = "Chatverlauf";
+"确认清空" = "Löschen bestätigen";
+"问答历史操作失败" = "Zugriff auf Chatverlauf fehlgeschlagen";
+"暂无问答记录" = "Noch keine Chats";

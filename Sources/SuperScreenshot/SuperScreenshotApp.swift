@@ -22,7 +22,6 @@ enum LoginAction {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let coordinator = CaptureCoordinator()
     private let launcher = QuickLauncher()
-    private let deepSeek = DeepSeekWindow()
     private var statusItem: NSStatusItem!
     private var statusMenu: NSMenu?
     private var loginItem: NSMenuItem?
@@ -55,8 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         launcher.suspendCaptureKey = { [weak self] in self?.coordinator.suspendCaptureKey($0) }
         coordinator.launcherShortcut = { [weak self] in self?.launcher.customKey }
         coordinator.editingShortcutChanged = { [weak self] in self?.launcher.suspendShortcut($0) }
-        launcher.askDeepSeek = { [weak self] in self?.deepSeek.show($0) }
-        deepSeek.configure = { [weak self] in self?.showTranslationSettings() }
+        launcher.configureDeepSeek = { [weak self] in self?.showTranslationSettings() }
         launcher.start()
         installStatusMenu()
         coordinator.installHotKeyMonitor { [weak self] in
