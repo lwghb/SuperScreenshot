@@ -62,7 +62,7 @@ struct LauncherView: View {
         Group {
             if let command = model.command {
                 Button { model.executeCommand(command) } label: {
-                    Label(command.title, systemImage: command.icon)
+                    Label { Text(command.title) } icon: { command.icon }
                         .font(.system(size: 16, weight: .medium))
                         .padding(.horizontal, 20).frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: 54).background(RoundedRectangle(cornerRadius: 11).fill(Color.accentColor.opacity(0.18)))
@@ -306,11 +306,11 @@ private extension QuickCommand {
         if case .chat(let prompt) = self, !prompt.isEmpty { return L("发送") }
         return L("打开")
     }
-    var icon: String {
+    @ViewBuilder var icon: some View {
         switch self {
-        case .movie: "film"
-        case .chat: "bubble.left.and.bubble.right"
-        case .web: "globe"
+        case .movie: Image(systemName: "film")
+        case .chat: DeepSeekIcon(size: 32)
+        case .web: Image(systemName: "globe")
         }
     }
 }

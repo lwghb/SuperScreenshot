@@ -102,7 +102,7 @@ struct ChatHistoryView: View {
             HStack(spacing: 12) {
                 Button { model.browsingChats = false } label: { Image(systemName: "chevron.backward").padding(7) }
                 Text(L("问答历史")).font(.headline)
-                Text("DeepSeek").foregroundColor(.secondary)
+                HStack(spacing: 4) { DeepSeekIcon(size: 24); Text("DeepSeek").foregroundColor(.secondary) }
                 Spacer().overlay(LauncherDragArea())
                 if !store.entries.isEmpty {
                     Button(clearing ? L("取消") : L("清空")) { clearing.toggle() }

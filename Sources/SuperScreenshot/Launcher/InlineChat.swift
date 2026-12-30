@@ -92,10 +92,7 @@ struct InlineChat: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "waveform").font(.system(size: 16, weight: .bold)).foregroundColor(.white)
-                    .frame(width: 30, height: 30)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(accent))
-                    .shadow(color: .blue.opacity(0.4), radius: 6)
+                DeepSeekIcon(size: 36)
                 Text("DeepSeek").font(.system(size: 16, weight: .semibold, design: .rounded))
                 if chat.busy { ProgressView().controlSize(.small) }
                 Spacer()
@@ -112,7 +109,7 @@ struct InlineChat: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         if chat.turns.isEmpty {
-                            Image(systemName: "sparkles").font(.system(size: 32)).foregroundStyle(accent)
+                            DeepSeekIcon(size: 60)
                                 .frame(maxWidth: .infinity).padding(.top, 38)
                             Text(L("输入问题，按回车发送给 DeepSeek")).foregroundColor(.secondary)
                                 .frame(maxWidth: .infinity)
@@ -242,5 +239,33 @@ final class FollowUpTextView: NSTextView {
             return
         }
         super.keyDown(with: event)
+    }
+}
+
+/// Shared original-color artwork from the reference launcher's deepseek.png.
+struct DeepSeekIcon: View {
+    let size: CGFloat
+
+    static let artwork: NSImage? = {
+        var url = Bundle.main.url(forResource: "DeepSeek", withExtension: "png")
+        #if DEBUG
+        // SwiftPM tests and swift run do not use the packaged .app layout.
+        if url == nil {
+            let source = URL(fileURLWithPath: #filePath)
+            let root = (0..<4).reduce(source) { path, _ in path.deletingLastPathComponent() }
+            url = root.appendingPathComponent("AppBundle/Assets/DeepSeek.png")
+        }
+        #endif
+        return url.flatMap { NSImage(contentsOf: $0) }
+    }()
+
+    var body: some View {
+        Group {
+            if let image = Self.artwork {
+                Image(nsImage: image).renderingMode(.original).resizable().scaledToFit()
+            } else {
+                Image(systemName: "bubble.left.and.bubble.right")
+            }
+        }.frame(width: size, height: size).accessibilityHidden(true)
     }
 }

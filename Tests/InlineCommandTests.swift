@@ -44,6 +44,12 @@ struct InlineCommandTests {
         #expect(relaunched.entries.isEmpty && !relaunched.failed)
     }
 
+    @MainActor @Test func deepSeekArtworkLoadsInOriginalColor() throws {
+        let image = try #require(DeepSeekIcon.artwork)
+        #expect(!image.isTemplate)
+        #expect(image.representations.contains { $0.pixelsWide == 128 && $0.pixelsHigh == 128 })
+    }
+
     @Test func movieParsingAndFractionalStars() throws {
         #expect(QuickCommand.parse("DB  测试", engines: []) == .movie("测试"))
         #expect(QuickCommand.parse("douban test", engines: []) == nil)
