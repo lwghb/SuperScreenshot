@@ -77,6 +77,36 @@ final class ChatSession: ObservableObject {
     }
 }
 
+struct ChatOptionButtons: View {
+    @AppStorage(ChatOptions.thinkingKey) private var thinking = false
+    @AppStorage(ChatOptions.searchKey) private var search = false
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            option(L("深度思考"), icon: "brain", enabled: $thinking)
+            option(L("联网搜索"), icon: "globe", enabled: $search)
+        }
+    }
+
+    private func option(_ title: String, icon: String, enabled: Binding<Bool>) -> some View {
+        let active = enabled.wrappedValue
+        let tint: Color = scheme == .dark ? .cyan : .blue
+        return Button { enabled.wrappedValue.toggle() } label: {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                Text(title).lineLimit(1)
+                if active { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
+            }
+            .font(.system(size: 12, weight: .medium))
+            .foregroundColor(active ? tint : .primary)
+            .padding(.horizontal, 11).frame(height: 30)
+            .background(Capsule().fill(active ? tint.opacity(0.14) : Color.primary.opacity(0.06)))
+            .overlay(Capsule().stroke(active ? tint.opacity(0.6) : Color.primary.opacity(0.12)))
+        }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
 struct InlineChat: View {
     @ObservedObject var chat: ChatSession
     let history: () -> Void
@@ -96,6 +126,7 @@ struct InlineChat: View {
                 Text("DeepSeek").font(.system(size: 16, weight: .semibold, design: .rounded))
                 if chat.busy { ProgressView().controlSize(.small) }
                 Spacer()
+                ChatOptionButtons().disabled(chat.busy)
                 Button(action: history) {
                     Image(systemName: "clock.arrow.circlepath").padding(6)
                 }.help(L("问答历史"))

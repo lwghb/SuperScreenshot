@@ -59,12 +59,24 @@ struct ChatStream {
     }
 }
 
+struct ChatOptions: Sendable {
+    static let thinkingKey = "launcher.deepSeek.thinking"
+    static let searchKey = "launcher.deepSeek.search"
+    let thinking: Bool
+    let search: Bool
+
+    init(defaults: UserDefaults = .standard) {
+        thinking = defaults.bool(forKey: Self.thinkingKey)
+        search = defaults.bool(forKey: Self.searchKey)
+    }
+}
+
 enum DeepSeekChat {
     static let preset = ScreenshotTranslationProvider.deepSeek.configuration
     static let endpoint = URL(string: preset.endpoint)!
 
     static func request(question: String, past: [ChatTurn], key: String,
-                        preferences: ScreenshotTranslationPreferences) throws -> URLRequest {
+                        preferences: ScreenshotTranslationPreferences, options: ChatOptions = ChatOptions()) throws -> URLRequest {
         guard !key.isEmpty else { throw ChatFailure.missingKey }
         guard !question.isEmpty, question.count <= 8000 else { throw ChatFailure.limit }
         var messages = [["role": "user", "content": question]]
@@ -76,9 +88,12 @@ enum DeepSeekChat {
                                          ["role": "assistant", "content": turn.answer]], at: 0)
         }
         let shared = preferences.endpoint == preset.endpoint && !preferences.model.isEmpty
-        let body: [String: Any] = ["model": shared ? preferences.model : preset.model,
+        // DeepSeek's server-side search tool requires the Flash model.
+        let model = shared && !options.search ? preferences.model : preset.model
+        var body: [String: Any] = ["model": model,
                                    "stream": true, "messages": messages,
-                                   "thinking": ["type": shared && preferences.deepThinking ? "enabled" : "disabled"]]
+                                   "thinking": ["type": options.thinking ? "enabled" : "disabled"]]
+        if options.search { body["tools"] = [["type": "deepseek_web_search"]] }
         var request = URLRequest(url: endpoint)
         request.httpMethod = "POST"
         request.setValue("Bearer " + key, forHTTPHeaderField: "Authorization")

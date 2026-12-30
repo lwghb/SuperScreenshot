@@ -171,6 +171,7 @@
 ## 快捷命令
 
 - QuickCommand 和 WebEngine 解析明确的命令前缀、校验 HTTPS 模板并编码查询。QuickLauncher 通过 launcher.engines 持久化模板，LauncherSettings 中 WebEngineSettings 管理。LauncherView 的点击与 QuickLauncher.handleKey 的回车统一调用 executeCommand。未命中命令仍走应用索引。
+- ChatOptionButtons 通过 AppStorage 共享 launcher.deepSeek.thinking 和 launcher.deepSeek.search。DeepSeekChat.request 读取 ChatOptions，独立设置 thinking，开启联网时使用 deepseek-flash 和 deepseek_web_search，关闭时沿用原模型选择。QuickCommandTests.independentChatOptions 验证四种组合。
 - InlineChat.swift 的 DeepSeekIcon 为命令行、问答与历史页共用。build-app.sh 将来自 legal-workbench/public/launcher/deepseek.png 的本地副本 AppBundle/Assets/DeepSeek.png 放入应用 Resources，按原色加载并缓存，无需联网。
 - QuickLauncher 在同一 LauncherPanel 展开 InlineChat，FollowUpTextView 独立处理追问和输入法，ChatSession 在内存维护本轮上下文，取消或重试时检查轮次 ID。DeepSeekChat 使用翻译模块的官方预设、按端点隔离的 ScreenshotTranslationKeyStore 和拒绝重定向的会话代理。临时 URLSession 以 SSE 读取，ChatStream 校验结束标记，约每 50 毫秒合并显示内容。QuickCommandTests 使用模拟回调验证请求边界、取消、追问和浏览器跳转。
 - QuickCommand 识别 bd、gg、ds、db。LauncherSettings 底部显示提示。QuickLauncher 仅对提交到输入框的 db 片名触发 MovieLookup 延时查询，切换输入或收起时 collapseDetails 取消并还原尺寸。Douban 从公开建议与详情读取并按标题核对，限制响应长度及海报域名，ImageIO 缩图后内存缓存。MovieResults 显示星级、简介及悬停海报。InlineCommandTests 覆盖评分解析与快捷窗内交互。

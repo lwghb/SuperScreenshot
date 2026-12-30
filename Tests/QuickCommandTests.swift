@@ -75,6 +75,33 @@ struct QuickCommandTests {
         }
     }
 
+    @Test func independentChatOptions() throws {
+        let suite = UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let initial = ChatOptions(defaults: defaults)
+        #expect(!initial.thinking && !initial.search)
+        var prefs = ScreenshotTranslationPreferences()
+        prefs.apply(.deepSeek)
+        prefs.model = "deepseek-v4-pro"
+        for thinking in [false, true] {
+            for search in [false, true] {
+                prefs.deepThinking = !thinking
+                defaults.set(thinking, forKey: ChatOptions.thinkingKey)
+                defaults.set(search, forKey: ChatOptions.searchKey)
+                let request = try DeepSeekChat.request(question: "test", past: [], key: "test",
+                    preferences: prefs, options: ChatOptions(defaults: defaults))
+                let data = try #require(request.httpBody)
+                let body = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+                let mode = body["thinking"] as? [String: String]
+                #expect(mode?["type"] == (thinking ? "enabled" : "disabled"))
+                let tools = body["tools"] as? [[String: String]]
+                #expect(tools == (search ? [["type": "deepseek_web_search"]] : nil))
+                #expect(body["model"] as? String == (search ? "deepseek-flash" : prefs.model))
+            }
+        }
+    }
+
     @Test func streamingAndTruncation() throws {
         var parser = ChatStream()
         #expect(try parser.consume(": heartbeat").isEmpty)

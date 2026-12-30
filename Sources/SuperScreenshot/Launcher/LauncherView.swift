@@ -61,13 +61,17 @@ struct LauncherView: View {
     @ViewBuilder private var standardContent: some View {
         Group {
             if let command = model.command {
-                Button { model.executeCommand(command) } label: {
-                    Label { Text(command.title) } icon: { command.icon }
-                        .font(.system(size: 16, weight: .medium))
-                        .padding(.horizontal, 20).frame(maxWidth: .infinity, alignment: .leading)
-                        .frame(height: 54).background(RoundedRectangle(cornerRadius: 11).fill(Color.accentColor.opacity(0.18)))
-                        .contentShape(Rectangle())
-                }.padding(12).frame(maxHeight: .infinity, alignment: .top)
+                HStack(spacing: 0) {
+                    Button { model.executeCommand(command) } label: {
+                        Label { Text(command.title) } icon: { command.icon }
+                            .font(.system(size: 16, weight: .medium))
+                            .padding(.horizontal, 20).frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(height: 54).contentShape(Rectangle())
+                    }
+                    if case .chat = command { ChatOptionButtons().padding(.trailing, 14) }
+                }
+                .background(RoundedRectangle(cornerRadius: 11).fill(Color.accentColor.opacity(0.18)))
+                .padding(12).frame(maxHeight: .infinity, alignment: .top)
             } else if model.searching { results }
             else { clipboard }
         }.frame(maxWidth: .infinity, maxHeight: .infinity)
