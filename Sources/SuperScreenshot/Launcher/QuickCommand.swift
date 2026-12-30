@@ -41,6 +41,7 @@ enum QuickCommand: Equatable {
         let body = parts.count == 2 ? String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines) : ""
         if key == "db" { return .movie(body) }
         if key == "ds" { return .chat(body) }
+        if body.isEmpty && key == "gg" { return .web(URL(string: "https://www.google.com")!) }
         if body.isEmpty && key == "bd" { return .web(URL(string: "https://www.baidu.com")!) }
         guard !body.isEmpty, let engine = (WebEngine.builtins + engines).first(where: { $0.keyword == key }),
               let url = engine.destination(body) else { return nil }

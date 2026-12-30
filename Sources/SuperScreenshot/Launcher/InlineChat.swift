@@ -109,6 +109,7 @@ struct ChatOptionButtons: View {
 
 struct InlineChat: View {
     @ObservedObject var chat: ChatSession
+    let fit: (CGSize) -> Void
     let history: () -> Void
     let newChat: () -> Void
     let configure: () -> Void
@@ -122,7 +123,7 @@ struct InlineChat: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                DeepSeekIcon(size: 36)
+                LauncherIcon(brand: .deepSeek, size: 36)
                 Text("DeepSeek").font(.system(size: 16, weight: .semibold, design: .rounded))
                 if chat.busy { ProgressView().controlSize(.small) }
                 Spacer()
@@ -140,7 +141,7 @@ struct InlineChat: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         if chat.turns.isEmpty {
-                            DeepSeekIcon(size: 60)
+                            LauncherIcon(brand: .deepSeek, size: 60)
                                 .frame(maxWidth: .infinity).padding(.top, 38)
                             Text(L("输入问题，按回车发送给 DeepSeek")).foregroundColor(.secondary)
                                 .frame(maxWidth: .infinity)
@@ -150,6 +151,13 @@ struct InlineChat: View {
                         }
                         Color.clear.frame(height: 1).id("bottom")
                     }.padding(.horizontal, 22).padding(.top, 4)
+                    .background(GeometryReader { geometry in
+                        Color.clear.preference(key: AnswerExtent.self,
+                            value: CGSize(width: 0, height: geometry.size.height))
+                    })
+                }
+                .onPreferenceChange(AnswerExtent.self) { size in
+                    DispatchQueue.main.async { fit(size) }
                 }
                 .onChange(of: chat.turns.last?.answer) { _ in proxy.scrollTo("bottom", anchor: .bottom) }
             }
@@ -177,8 +185,7 @@ struct InlineChat: View {
                 .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(accent.opacity(0.4)))
                 .frame(maxWidth: .infinity, alignment: .trailing).padding(.leading, 40)
             if !turn.answer.isEmpty {
-                Text(verbatim: turn.answer).font(.system(size: 15)).lineSpacing(6)
-                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                ChatAnswer(answer: turn.answer)
                 Button {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(turn.answer, forType: .string)
@@ -270,33 +277,5 @@ final class FollowUpTextView: NSTextView {
             return
         }
         super.keyDown(with: event)
-    }
-}
-
-/// Shared original-color artwork from the reference launcher's deepseek.png.
-struct DeepSeekIcon: View {
-    let size: CGFloat
-
-    static let artwork: NSImage? = {
-        var url = Bundle.main.url(forResource: "DeepSeek", withExtension: "png")
-        #if DEBUG
-        // SwiftPM tests and swift run do not use the packaged .app layout.
-        if url == nil {
-            let source = URL(fileURLWithPath: #filePath)
-            let root = (0..<4).reduce(source) { path, _ in path.deletingLastPathComponent() }
-            url = root.appendingPathComponent("AppBundle/Assets/DeepSeek.png")
-        }
-        #endif
-        return url.flatMap { NSImage(contentsOf: $0) }
-    }()
-
-    var body: some View {
-        Group {
-            if let image = Self.artwork {
-                Image(nsImage: image).renderingMode(.original).resizable().scaledToFit()
-            } else {
-                Image(systemName: "bubble.left.and.bubble.right")
-            }
-        }.frame(width: size, height: size).accessibilityHidden(true)
     }
 }

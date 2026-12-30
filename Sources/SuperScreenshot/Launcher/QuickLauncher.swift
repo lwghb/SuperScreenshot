@@ -115,8 +115,30 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
             compactFrame = body
             let height = min(530, area.height)
             let y = max(area.minY, min(body.maxY - height, area.maxY - height))
-            panel.resizeBody(CGRect(x: body.minX, y: y, width: body.width, height: height))
+            panel.resizeBody(CGRect(x: body.minX, y: y, width: body.width, height: height), animated: chat != nil)
         }
+    }
+
+    static func fittedChatFrame(_ body: CGRect, content: CGSize, visible: CGRect) -> CGRect {
+        let area = visible.insetBy(dx: 10, dy: 10)
+        // Grow in steps so streaming a row doesn't move the panel for each token.
+        func extent(_ needed: CGFloat, _ current: CGFloat, _ limit: CGFloat) -> CGFloat {
+            let extra = max(0, needed - current)
+            return min(limit, current + ceil(extra / 64) * 64)
+        }
+        let w = extent(content.width + 60, body.width, area.width)
+        let h = extent(content.height + 228, body.height, area.height)
+        let x = min(max(area.minX, floor(body.midX - w/2)), area.maxX - w)
+        let y = min(max(area.minY, body.maxY - h), area.maxY - h)
+        return CGRect(x: x, y: y, width: w, height: h)
+    }
+
+    func fitAnswer(_ size: CGSize, for conversation: ChatSession) {
+        guard chat === conversation, !conversation.turns.isEmpty, let panel,
+              let screen = panel.screen ?? NSScreen.main else { return }
+        let base = panel.resizeTarget ?? panel.bodyFrame
+        let target = Self.fittedChatFrame(base, content: size, visible: screen.visibleFrame)
+        if target != base { panel.resizeBody(target, animated: true) }
     }
 
     func collapseDetails() {
@@ -652,8 +674,42 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
 
 final class LauncherPanel: NSPanel {
     weak var launcher: QuickLauncher?
-    func resizeBody(_ rect: CGRect) {
-        setFrame(rect.insetBy(dx: -LauncherSurface.inset, dy: -LauncherSurface.inset), display: true)
+    private(set) var resizeTarget: CGRect?
+    private var resizing: Task<Void, Never>?
+
+    func cancelResize() {
+        resizing?.cancel()
+        resizing = nil
+        resizeTarget = nil
+    }
+
+    func resizeBody(_ rect: CGRect, animated: Bool = false) {
+        cancelResize()
+        let end = rect.insetBy(dx: -LauncherSurface.inset, dy: -LauncherSurface.inset)
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            setFrame(end, display: true)
+            return
+        }
+        resizeTarget = rect
+        let start = frame
+        let began = CACurrentMediaTime()
+        resizing = Task { [weak self] in
+            while !Task.isCancelled, let self {
+                let t = min(1, (CACurrentMediaTime() - began) / 0.20)
+                if t >= 1 {
+                    resizeTarget = nil
+                    resizing = nil
+                    setFrame(end, display: true)
+                    return
+                }
+                let progress = 1 - pow(1 - t, 3)
+                func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { (a + (b - a) * progress).rounded() }
+                let next = CGRect(x: mix(start.minX, end.minX), y: mix(start.minY, end.minY),
+                                  width: mix(start.width, end.width), height: mix(start.height, end.height))
+                if next != frame { setFrame(next, display: true) }
+                try? await Task.sleep(nanoseconds: 16_000_000)
+            }
+        }
     }
 
     var dragOrigin: CGPoint?

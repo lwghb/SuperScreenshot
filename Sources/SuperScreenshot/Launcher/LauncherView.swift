@@ -44,7 +44,7 @@ struct LauncherView: View {
             if let movies = model.movies {
                 MovieResults(lookup: movies) { model.executeCommand(.web($0)) }
             } else if let chat = model.chat {
-                InlineChat(chat: chat, history: { model.showChatHistory() }, newChat: {
+                InlineChat(chat: chat, fit: { model.fitAnswer($0, for: chat) }, history: { model.showChatHistory() }, newChat: {
                     model.collapseDetails()
                     model.committedQuery = "ds "
                     DispatchQueue.main.async { focused = true }
@@ -285,6 +285,7 @@ struct LauncherDragArea: NSViewRepresentable {
             panel.launcher?.cancelPreview()
             panel.launcher?.movies?.showPoster(nil)
             panel.wheel.stop()
+            panel.cancelResize()
             panel.dragOrigin = panel.bodyFrame.origin
             panel.performDrag(with: event)
         }
@@ -312,9 +313,14 @@ private extension QuickCommand {
     }
     @ViewBuilder var icon: some View {
         switch self {
-        case .movie: Image(systemName: "film")
-        case .chat: DeepSeekIcon(size: 32)
-        case .web: Image(systemName: "globe")
+        case .movie: LauncherIcon(brand: .douban, size: 26)
+        case .chat: LauncherIcon(brand: .deepSeek, size: 32)
+        case .web(let url):
+            switch url.host {
+            case "www.baidu.com": LauncherIcon(brand: .baidu, size: 26)
+            case "www.google.com": LauncherIcon(brand: .google, size: 26)
+            default: Image(systemName: "globe")
+            }
         }
     }
 }

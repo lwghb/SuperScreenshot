@@ -45,7 +45,7 @@ struct InlineCommandTests {
     }
 
     @MainActor @Test func deepSeekArtworkLoadsInOriginalColor() throws {
-        let image = try #require(DeepSeekIcon.artwork)
+        let image = try #require(LauncherBrand.deepSeek.artwork)
         #expect(!image.isTemplate)
         #expect(image.representations.contains { $0.pixelsWide == 128 && $0.pixelsHigh == 128 })
     }

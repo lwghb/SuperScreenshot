@@ -74,7 +74,7 @@ struct MovieResults: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
-                Label(L("豆瓣评分"), systemImage: "film").font(.headline)
+                HStack(spacing: 8) { LauncherIcon(brand: .douban, size: 22); Text(L("豆瓣评分")).font(.headline) }
                 if lookup.loading { ProgressView().controlSize(.small) }
                 Spacer()
                 if lookup.loading {

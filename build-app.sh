@@ -44,7 +44,9 @@ if [[ "$NEXT_VERSION" != "$VERSION" ]]; then
     /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $NEXT_BUILD_NUMBER" "$APP/Contents/Info.plist"
 fi
 cp "$ROOT/AppBundle/Assets/SuperScreenshot.icns" "$APP/Contents/Resources/SuperScreenshot.icns"
-cp "$ROOT/AppBundle/Assets/DeepSeek.png" "$APP/Contents/Resources/DeepSeek.png"
+for icon in DeepSeek.png Google.png Baidu.png Douban.ico; do
+    cp "$ROOT/AppBundle/Assets/$icon" "$APP/Contents/Resources/$icon"
+done
 for LPROJ in "$ROOT"/AppBundle/Localizations/*.lproj; do
     [ -d "$LPROJ" ] || continue
     rm -rf "$APP/Contents/Resources/$(basename "$LPROJ")"
