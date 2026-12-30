@@ -6,6 +6,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>SuperScreenshot</title>
         <item>
+            <title>2.0.110</title>
+            <pubDate>Wed, 30 Dec 2026 17:16:30 +0800</pubDate>
+            <link>https://github.com/lwghb/SuperScreenshot</link>
+            <sparkle:version>317</sparkle:version>
+            <sparkle:shortVersionString>2.0.110</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[菜单栏按功能分组，直接显示截图快捷键和权限状态。启动截图时同步识别窗口和采集快照，选区与标注改为局部刷新，未标注截图可更快复制。截图和录屏的马赛克改用不透明随机灰阶色块，不再从原图或视频取色。快速涂抹时保留转角，录屏标注无法合成时会停止导出。
+]]></description>
+            <enclosure url="https://github.com/lwghb/SuperScreenshot/releases/download/v2.0.110/SuperScreenshot-v2.0.110-Universal.zip" length="3926301" type="application/octet-stream" sparkle:edSignature="EKpczEVNphR1aI1jSQeBJWl64NqPQWQQ+qEJ/FXN37Oa3WMU9sJb2l6rD8AnG688W/FqhG/scS3w4PROYtczAQ=="/>
+        </item>
+        <item>
             <title>2.0.107</title>
             <pubDate>Wed, 30 Dec 2026 16:39:59 +0800</pubDate>
             <link>https://github.com/lwghb/SuperScreenshot</link>
@@ -123,6 +134,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: ++lBT1Ny2d9G0rQ/VvIQYYizrNNcghNHf97jNO7FU9asMCQffs3x/8FFgrCUxlZTVJrh5MxjJ8Cmxs6W6I2uAQ==
-length: 10382
+edSignature: rVENSCPOlWRjdatTQ6Q9Vf1OLxQKzH+PAKhKsQ9D1YQR5/rctotpACGlA6mWNyL9qEaMYrTXvEEff8mikqIcAA==
+length: 11523
 -->
