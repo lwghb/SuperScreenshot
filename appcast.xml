@@ -6,6 +6,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>SuperScreenshot</title>
         <item>
+            <title>2.0.111</title>
+            <pubDate>Wed, 30 Dec 2026 20:17:20 +0800</pubDate>
+            <link>https://github.com/lwghb/SuperScreenshot</link>
+            <sparkle:version>318</sparkle:version>
+            <sparkle:shortVersionString>2.0.111</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[新增快捷启动和本机剪贴板历史，两项功能默认关闭，可分别启用。启用后双击 Command 即可搜索应用、打开网页搜索或查询豆瓣评分。输入 ds 可直接向 DeepSeek 提问、追问或恢复历史对话，深度思考和联网搜索可独立开关。问答窗口随内容平滑展开，悬停表格可下载 CSV。
+]]></description>
+            <enclosure url="https://github.com/lwghb/SuperScreenshot/releases/download/v2.0.111/SuperScreenshot-v2.0.111-Universal.zip" length="5141041" type="application/octet-stream" sparkle:edSignature="0N9PC/cXb6FbYT8L1UHeYkybTL2INIeXH2SrJc9KStn6foywwU1xJv0BZgk5UrYs29REWQkoUho8zxKLOg9qDA=="/>
+        </item>
+        <item>
             <title>2.0.110</title>
             <pubDate>Wed, 30 Dec 2026 17:16:30 +0800</pubDate>
             <link>https://github.com/lwghb/SuperScreenshot</link>
@@ -134,6 +145,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: rVENSCPOlWRjdatTQ6Q9Vf1OLxQKzH+PAKhKsQ9D1YQR5/rctotpACGlA6mWNyL9qEaMYrTXvEEff8mikqIcAA==
-length: 11523
+edSignature: SZQYEh1UzNbrv7UkUH5NKkwzoVCvytV5Vwx68t8m1gDafs2yEpE8hJ2Mm7EHeyHSFQ/0ab4Lycn6LL48yQsHCw==
+length: 12658
 -->
