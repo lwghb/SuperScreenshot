@@ -1,0 +1,459 @@
+import AppKit
+import SwiftUI
+
+@MainActor
+final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
+    @Published var query = "" {
+        didSet {
+            guard oldValue != query else { return }
+            cancelPreview()
+            selection = 0
+            refreshResults()
+        }
+    }
+    @Published var selection = 0
+    @Published private(set) var history: [HistoryEntry] = []
+    @Published private(set) var results: [LaunchApplication] = []
+    @Published private(set) var indexing = false
+    @Published private(set) var recording = false
+    @Published private(set) var enabled = false
+    @Published private(set) var customKey: CaptureShortcut?
+    @Published private(set) var recordingKey = false
+    var captureShortcut: () -> CaptureShortcut = { .defaultShortcut }
+    var suspendCaptureKey: ((Bool) -> Void)?
+    private var hotKey: GlobalHotKeyManager?
+    private var suspended = false
+    @Published private(set) var listening = false
+    @Published var settings = false
+    @Published var errorText: String?
+    var canShow: () -> Bool = { true }
+    private let preferences: UserDefaults
+    private let board: NSPasteboard
+    let archive: ClipboardArchive
+    private var apps: [LaunchApplication] = []
+    private var lastScan = Date.distantPast
+    private var listener: GlobalCommandListener?
+    private var timer: Timer?
+    private var expiryTimer: Timer?
+    private var lastChange = 0
+    private var panel: LauncherPanel?
+    private var preview: NSPanel?
+    private var previewTask: Task<Void, Never>?
+    private var leaveTask: Task<Void, Never>?
+    private var hovered: String?
+    private var confirming = false
+    private var session = 0
+    private static let enabledKey = "launcher.enabled"
+    private static let customKeyName = "launcher.customShortcut"
+    private static let historyKey = "launcher.history"
+
+    init(preferences: UserDefaults = .standard, board: NSPasteboard = .general,
+         archive: ClipboardArchive = ClipboardArchive()) {
+        self.preferences = preferences
+        self.board = board
+        self.archive = archive
+        super.init()
+    }
+
+    func start() {
+        if let data = preferences.data(forKey: Self.customKeyName) {
+            customKey = try? JSONDecoder().decode(CaptureShortcut.self, from: data)
+        }
+        enabled = preferences.bool(forKey: Self.enabledKey)
+        bindShortcut()
+        if preferences.bool(forKey: Self.historyKey) { setRecording(true) }
+        if preferences.bool(forKey: "launcher.historyUsed") { reload() }
+    }
+
+    func stop() {
+        timer?.invalidate()
+        expiryTimer?.invalidate()
+        suspended = true
+        hide()
+        unbindShortcut()
+    }
+
+    private func unbindShortcut() {
+        listener?.stop()
+        listener = nil
+        hotKey?.invalidate()
+        hotKey = nil
+        listening = false
+    }
+
+    func setEnabled(_ value: Bool) {
+        enabled = value
+        preferences.set(value, forKey: Self.enabledKey)
+        if recordingKey { cancelRecordingKey() } else { bindShortcut() }
+        if enabled { scanIfNeeded() }
+    }
+
+    func suspendShortcut(_ value: Bool) {
+        suspended = value
+        bindShortcut()
+    }
+
+    private func bindShortcut() {
+        unbindShortcut()
+        guard enabled, !suspended, !recordingKey else { return }
+        if let key = customKey {
+            let manager = GlobalHotKeyManager(identifier: 3)
+            guard !key.conflicts(with: captureShortcut()), manager.register(key) else {
+                manager.invalidate()
+                errorText = L("快捷键已占用，请换一个")
+                return
+            }
+            manager.onPressed = { [weak self] in self?.toggle() }
+            hotKey = manager
+            listening = true
+        } else {
+            let service = GlobalCommandListener(enabled: true, interval: 0.5, onTrigger: { [weak self] in
+                self?.toggle()
+            }, onStatus: { [weak self] _, active in self?.listening = active })
+            listener = service
+            service.start()
+        }
+    }
+
+    func requestMonitoring() {
+        if !CGRequestListenEventAccess(),
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
+            NSWorkspace.shared.open(url)
+        }
+        listener?.refresh()
+    }
+
+    func beginRecordingKey() {
+        guard !recordingKey else { return }
+        errorText = nil
+        unbindShortcut()
+        recordingKey = true
+        suspendCaptureKey?(true)
+    }
+
+    func cancelRecordingKey() {
+        guard recordingKey else { return }
+        recordingKey = false
+        suspendCaptureKey?(false)
+        bindShortcut()
+    }
+
+    func chooseKey(_ key: CaptureShortcut?) {
+        if let key, key.conflicts(with: captureShortcut()) || key.modifiersRaw == 0 {
+            errorText = L("快捷键已占用，请换一个")
+            return
+        }
+        errorText = nil
+        let previous = customKey
+        customKey = key
+        if recordingKey { cancelRecordingKey() } else { bindShortcut() }
+        if enabled && key != nil && !listening {
+            customKey = previous
+            bindShortcut()
+            return
+        }
+        if let key { preferences.set(try? JSONEncoder().encode(key), forKey: Self.customKeyName) }
+        else { preferences.removeObject(forKey: Self.customKeyName) }
+    }
+
+    func setRecording(_ enabled: Bool) {
+        timer?.invalidate()
+        timer = nil
+        recording = enabled
+        preferences.set(enabled, forKey: Self.historyKey)
+        guard enabled else { return }
+        preferences.set(true, forKey: "launcher.historyUsed")
+        lastChange = board.changeCount
+        timer = Timer.scheduledTimer(withTimeInterval: 0.8, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.poll() }
+        }
+        timer?.tolerance = 0.15
+    }
+
+    func poll() {
+        guard recording, lastChange != board.changeCount else { return }
+        lastChange = board.changeCount
+        guard let payload = ClipboardPolicy.read(board), lastChange == board.changeCount else { return }
+        enqueue(payload)
+    }
+
+    func didCopyScreenshot(_ image: CGImage) {
+        guard recording else { return }
+        lastChange = board.changeCount
+        enqueue(.screenshot(image))
+    }
+
+    // Preserve user action order even when an earlier image is still being encoded.
+    private var historyWork: Task<Void, Never>?
+
+    private func changeHistory(_ action: @escaping @Sendable (ClipboardArchive) async throws -> [HistoryEntry]) {
+        let previous = historyWork
+        historyWork = Task(priority: .utility) { [weak self, archive] in
+            await previous?.value
+            do {
+                let entries = try await action(archive)
+                self?.update(entries)
+            } catch { self?.errorText = L("剪贴板历史操作失败") }
+        }
+    }
+
+    private func enqueue(_ payload: ClipPayload) {
+        changeHistory { try await $0.record(payload) }
+    }
+
+    private func reload() {
+        changeHistory { try await $0.list() }
+    }
+
+    private func update(_ items: [HistoryEntry]) {
+        if items != history {
+            cancelPreview()
+            if !searching { selection = 0 }
+            history = items
+        }
+        expiryTimer?.invalidate()
+        if let oldest = items.last {
+            let delay = max(1, oldest.date.addingTimeInterval(ClipboardArchive.lifetime).timeIntervalSinceNow)
+            expiryTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+                MainActor.assumeIsolated { self?.reload() }
+            }
+        }
+    }
+
+    func remove(_ id: String? = nil) {
+        cancelPreview()
+        if id == nil {
+            confirming = true
+            defer { confirming = false }
+            let alert = NSAlert()
+            alert.messageText = L("清空剪贴板历史？")
+            alert.informativeText = L("不会更改当前系统剪贴板。")
+            alert.addButton(withTitle: L("取消"))
+            alert.addButton(withTitle: L("清空"))
+            guard alert.runModal() == .alertSecondButtonReturn else { return }
+        }
+        changeHistory { try await $0.delete(id) }
+    }
+
+    func restore(_ item: HistoryEntry) {
+        let token = session
+        Task {
+            do {
+                let bytes = try await archive.data(item.id)
+                guard token == session else { return }
+                let object: NSPasteboardWriting
+                if item.isImage {
+                    guard let image = NSImage(data: bytes) else { throw CocoaError(.fileReadCorruptFile) }
+                    object = image
+                } else {
+                    object = String(decoding: bytes, as: UTF8.self) as NSString
+                }
+                board.clearContents()
+                guard board.writeObjects([object]) else { throw CocoaError(.fileWriteUnknown) }
+                lastChange = board.changeCount
+                hide()
+                if recording {
+                    enqueue(item.isImage ? .encoded(bytes) : .text(String(decoding: bytes, as: UTF8.self)))
+                }
+            } catch { errorText = L("剪贴板历史操作失败") }
+        }
+    }
+
+    var searching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private func refreshResults() {
+        results = searching ? AppCatalog.matches(query, in: apps) : []
+    }
+
+    private func scanIfNeeded() {
+        guard !indexing, Date().timeIntervalSince(lastScan) > 30 else { return }
+        indexing = true
+        Task {
+            let list = await Task.detached(priority: .utility) { AppCatalog.scan() }.value
+            apps = list
+            lastScan = Date()
+            indexing = false
+            selection = 0
+            refreshResults()
+        }
+    }
+
+    func open(_ app: LaunchApplication) {
+        NSWorkspace.shared.openApplication(at: app.url, configuration: .init()) { [weak self] _, error in
+            if error != nil { Task { @MainActor in self?.errorText = L("无法打开应用") } }
+        }
+        hide()
+    }
+
+    func returnToSearch() {
+        cancelRecordingKey()
+        settings = false
+        scanIfNeeded()
+    }
+
+    func toggle() {
+        if panel?.isVisible == true { hide(); return }
+        guard canShow(), NSApp.modalWindow == nil else { return }
+        query = ""
+        selection = 0
+        settings = !enabled
+        poll()
+        if preferences.bool(forKey: "launcher.historyUsed") { reload() }
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
+        guard let visible = screen?.visibleFrame else { return }
+        let w = min(704, visible.width - 20)
+        let h = min(300, visible.height - 20)
+        let frame = CGRect(x: (visible.midX - w/2).rounded(), y: (visible.minY + (visible.height-h)*0.64).rounded(), width: w, height: h)
+        let p = LauncherPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.level = .floating
+        p.isOpaque = false
+        p.backgroundColor = .clear
+        p.hasShadow = true
+        p.animationBehavior = .none
+        p.hidesOnDeactivate = false
+        p.sharingType = .none
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        p.delegate = self
+        p.launcher = self
+        p.acceptsMouseMovedEvents = true
+        p.contentView = NSHostingView(rootView: LauncherView(model: self).frame(width: w, height: h))
+        panel = p
+        p.makeKeyAndOrderFront(nil)
+        if enabled { scanIfNeeded() }
+    }
+
+    func hide() {
+        session += 1
+        cancelRecordingKey()
+        cancelPreview()
+        panel?.delegate = nil
+        panel?.orderOut(nil)
+        panel?.contentView = nil
+        panel = nil
+        query = ""
+        settings = false
+    }
+
+    func windowDidResignKey(_ notification: Notification) {
+        if !confirming && notification.object as? NSPanel === panel { hide() }
+    }
+
+    func handleKey(_ event: NSEvent) -> Bool {
+        if recordingKey {
+            if event.keyCode == 53 { cancelRecordingKey(); return true }
+            let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard !flags.isEmpty else {
+                errorText = L("快捷键至少需要一个修饰键（⌘、⌃、⌥ 或 ⇧）")
+                return true
+            }
+            chooseKey(CaptureShortcut(keyCode: event.keyCode, modifiersRaw: flags.rawValue,
+                                      keyLabel: ShortcutRecorderController.label(for: event)))
+            return true
+        }
+        if event.keyCode == 53 {
+            if settings && enabled { returnToSearch() } else { hide() }
+            return true
+        }
+        guard !settings, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty else { return false }
+        let count = searching ? results.count : history.count
+        guard count > 0 else { return false }
+        switch event.keyCode {
+        case 36, 76:
+            if searching { open(results[selection]) } else { restore(history[selection]) }
+        case 123, 124, 125, 126:
+            guard searching ? event.keyCode >= 125 : event.keyCode < 125 else { return false }
+            let delta = event.keyCode == 123 || event.keyCode == 126 ? -1 : 1
+            selection = min(count - 1, max(0, selection + delta))
+            cancelPreview()
+        default: return false
+        }
+        return true
+    }
+
+    func hover(_ entry: HistoryEntry, inside: Bool) {
+        guard inside else {
+            guard hovered == entry.id else { return }
+            hovered = nil
+            previewTask?.cancel()
+            deferDismissal()
+            return
+        }
+        cancelPreview()
+        guard entry.isImage else { return }
+        hovered = entry.id
+        previewTask = Task { [weak self] in
+            do {
+                try await Task.sleep(nanoseconds: 200_000_000)
+                guard let self, self.hovered == entry.id else { return }
+                let image = try await self.archive.image(entry.id, thumbnail: false)
+                guard !Task.isCancelled, self.hovered == entry.id, let panel = self.panel,
+                      let screen = panel.screen else { return }
+                let frame = PreviewPlacement.frame(image: CGSize(width: image.width, height: image.height),
+                    scale: screen.backingScaleFactor, panel: panel.frame, visible: screen.visibleFrame)
+                let pop = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                pop.level = .floating
+                pop.isOpaque = false
+                pop.backgroundColor = .clear
+                pop.hasShadow = true
+                pop.sharingType = .none
+                pop.hidesOnDeactivate = false
+                pop.acceptsMouseMovedEvents = true
+                pop.contentView = NSHostingView(rootView: ImagePreview(image: image, size: frame.size,
+                    hover: { [weak self] over in
+                        if over { self?.leaveTask?.cancel() } else { self?.deferDismissal() }
+                    }, copy: { [weak self] in self?.restore(entry) }))
+                self.preview = pop
+                panel.addChildWindow(pop, ordered: .above)
+                pop.orderFrontRegardless()
+            } catch {
+                if !Task.isCancelled { self?.errorText = L("剪贴板历史操作失败") }
+            }
+        }
+    }
+
+    private func deferDismissal() {
+        leaveTask?.cancel()
+        guard preview != nil else { return }
+        leaveTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled, let self, self.preview?.frame.contains(NSEvent.mouseLocation) != true else { return }
+            self.cancelPreview()
+        }
+    }
+
+    func cancelPreview() {
+        hovered = nil
+        previewTask?.cancel()
+        leaveTask?.cancel()
+        if let preview {
+            panel?.removeChildWindow(preview)
+            preview.orderOut(nil)
+        }
+        preview = nil
+    }
+}
+
+private final class LauncherPanel: NSPanel {
+    weak var launcher: QuickLauncher?
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .scrollWheel { launcher?.cancelPreview() }
+        if event.type == .keyDown, (firstResponder as? NSTextView)?.hasMarkedText() != true,
+           launcher?.handleKey(event) == true { return }
+        super.sendEvent(event)
+    }
+}
+
+enum PreviewPlacement {
+    static func frame(image: CGSize, scale: CGFloat, panel: CGRect, visible: CGRect) -> CGRect {
+        let area = visible.insetBy(dx: 10, dy: 10)
+        let below = panel.minY - area.minY - 10
+        let above = area.maxY - panel.maxY - 10
+        let natural = CGSize(width: image.width / scale, height: image.height / scale)
+        let ratio = min(1, (area.width - 16) / natural.width, max(1, max(below, above) - 16) / natural.height)
+        let w = floor(natural.width * ratio) + 16, h = floor(natural.height * ratio) + 16
+        let x = min(max(panel.midX - w/2, area.minX), area.maxX - w)
+        return CGRect(x: floor(x), y: below >= above ? panel.minY - h - 10 : panel.maxY + 10, width: w, height: h)
+    }
+}

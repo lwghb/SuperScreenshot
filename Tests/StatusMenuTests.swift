@@ -6,7 +6,7 @@ import Testing
 struct StatusMenuTests {
     @Test func groupsAndLabels() {
         let items = AppDelegate.makeStatusMenu()
-        var titles = ["开始截图", "", "快捷键设置…", "Translation Settings…", "检查系统权限"]
+        var titles = ["开始截图", "快捷启动", "", "快捷键设置…", "Translation Settings…", "检查系统权限"]
         if #available(macOS 13, *) { titles.append("开机自动启动") }
         titles += ["", "检查更新", "关于超强截图", "", "退出超强截图"]
         #expect(items.menu.items.map { $0.isSeparatorItem ? "" : $0.title } == titles.map { L($0) })

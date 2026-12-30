@@ -151,3 +151,9 @@
 - 优先将超大控制器中的“标注模型/命中测试/渲染”和“窗口布局/流程编排”逐步拆开，但不要为拆分而改变现有用户行为。
 - 为快捷键持久化、文字标注状态转换、录屏大小估算和导出决策增加纯逻辑测试。
 - 保持需求编号或章节稳定，使问题、提交和测试可以引用同一行为定义。
+
+## 快捷启动与剪贴板
+
+- SuperScreenshotApp 连接 CaptureCoordinator 和 Launcher/QuickLauncher。后者管理非激活面板、录键与生命周期。launcher.enabled 和 launcher.history 为独立的 UserDefaults 开关。CommandGesture 和 GlobalCommandListener 处理双击，组合键通过 GlobalHotKeyManager 按事件 ID 分发。AppCatalog 后台扫描应用。
+- LauncherView 和 LauncherSettings 继承系统 colorScheme。设置页使用独立标题栏、快捷启动与历史两组，开关保持原生辅助功能语义。检查时切换深浅色、权限和录键状态。
+- 开启记录后每 0.8 秒检查剪贴板，快速连续复制可能遗漏中间内容。截图成功复制后直接传递合成图。ClipboardArchive 串行归档到 Application Support/SuperScreenshot/ClipboardHistory，历史写入、重载和删除按发起顺序执行。缩略图按需读取，悬停任务延迟读取原件。策略与交互边界见 REQUIREMENTS 第 12 节和 QuickLauncherTests。

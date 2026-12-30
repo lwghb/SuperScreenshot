@@ -36,6 +36,12 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 
 选区完成后点击“翻译”，截图上的遮罩会显示当前阶段和已翻译段数，点击“取消”或按 Esc 可返回原图。译文会在原文段落的位置自动适配字号和换行，尽量填满该段，并保留段落主色和可匹配的彩色片段。点击“原图”或“译图”切换，点击“完成”复制当前版本。右击菜单栏图标打开“翻译设置”，可交换中英文方向、自动识别原文并选择目标语言，或配置兼容 Chat Completions 的自定义模型。选择 DeepSeek、OpenAI（ChatGPT）或 Gemini 会自动填入 API 地址和模型名称，也可以手动填写。支持的官方模型可开启「深度思考」，默认使用较快的推理设置。API 密钥存于应用的本地配置目录，从旧版本升级时需重新填写一次。自定义模型只接收识别到的文字，系统翻译在本机运行。
 
+### 快捷启动与剪贴板历史
+
+从菜单栏选择「快捷启动」，手动启用后双击 ⌘ 打开面板。双击需要输入监控权限，也可以选用自定义组合键。输入应用名称、拼音或首字母搜索，回车打开。齿轮进入设置，外观跟随系统。
+
+剪贴板历史独立开启，默认关闭。悬停图片预览原图，点击复制。仅在本机保存最近 60 条，最长 7 天，合计不超过 100 MiB。暂停保留已有记录。历史未单独加密，未标记的敏感内容也可能被记录，复制前可暂停。
+
 ### 系统要求
 
 - macOS 12.0 或更高版本
@@ -77,6 +83,12 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 - In-place screenshot translation with original and translated previews
 
 Right-click the menu bar icon to open **Translation Settings**. Choose English to Chinese, Chinese to English, or automatic source detection with a target language. System translation runs locally. Choose the DeepSeek, OpenAI (ChatGPT), or Gemini preset to fill in the API endpoint and model, or enter them manually. A Chat Completions-compatible model receives the recognized text. **Done** copies the view currently displayed.
+
+### Quick Launcher and clipboard history
+
+Enable Quick Launcher from the menu bar. Double-tap ⌘ (requires Input Monitoring) or set a custom shortcut. Search by name, pinyin or initials and press Return to launch. Use the gear for settings. Appearance follows macOS.
+
+Clipboard history is separately opt-in. Hover over images to preview and click to copy. Up to 60 items are stored locally for up to 7 days (100 MiB total). Pausing keeps existing entries. History has no additional encryption and may include unmarked sensitive data.
 
 ### Requirements
 

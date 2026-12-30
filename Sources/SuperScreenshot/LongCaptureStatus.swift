@@ -85,7 +85,7 @@ final class LongCaptureStatusController: NSObject {
         panel.orderFrontRegardless()
 
         escapeHotKey.onPressed = { [weak self] in self?.onCancel?() }
-        escapeHotKey.register(keyCode: 53, modifiersRaw: 0)
+        _ = escapeHotKey.register(keyCode: 53, modifiersRaw: 0)
     }
 
     func update(preview: CGImage) {

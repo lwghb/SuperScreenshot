@@ -21,6 +21,7 @@ enum LoginAction {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let coordinator = CaptureCoordinator()
+    private let launcher = QuickLauncher()
     private var statusItem: NSStatusItem!
     private var statusMenu: NSMenu?
     private var loginItem: NSMenuItem?
@@ -43,6 +44,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        launcher.canShow = { [weak self] in self?.coordinator.allowsLauncher == true }
+        coordinator.beforeCapture = { [weak self] in self?.launcher.hide() }
+        coordinator.onImageCopied = { [weak self] in self?.launcher.didCopyScreenshot($0) }
+        launcher.captureShortcut = { [weak self] in self?.coordinator.shortcut ?? .defaultShortcut }
+        launcher.suspendCaptureKey = { [weak self] in self?.coordinator.suspendCaptureKey($0) }
+        coordinator.launcherShortcut = { [weak self] in self?.launcher.customKey }
+        coordinator.editingShortcutChanged = { [weak self] in self?.launcher.suspendShortcut($0) }
+        launcher.start()
         installStatusMenu()
         coordinator.installHotKeyMonitor { [weak self] in
             guard let self else { return }
@@ -57,6 +66,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.updateStatusItem(recording: recording)
         }
     }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        launcher.stop()
+    }
+
+    @objc private func openLauncher() { launcher.toggle() }
 
     private func installStatusMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -86,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         let capture = add("开始截图", "viewfinder", #selector(beginCapture))
+        add("快捷启动", "magnifyingglass", #selector(openLauncher))
         menu.addItem(.separator())
         add("快捷键设置…", "keyboard", #selector(showShortcut))
         add("Translation Settings…", "character.bubble", #selector(showTranslationSettings))

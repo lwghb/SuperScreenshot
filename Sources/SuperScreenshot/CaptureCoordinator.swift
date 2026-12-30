@@ -26,7 +26,11 @@ private func performAutomaticScrollStep(distance: Int) async {
     }
 }
 
-struct CaptureShortcut: Equatable {
+struct CaptureShortcut: Equatable, Codable {
+    func conflicts(with other: CaptureShortcut) -> Bool {
+        keyCode == other.keyCode && modifiersRaw == other.modifiersRaw
+    }
+
     let keyCode: UInt16
     let modifiersRaw: UInt
     let keyLabel: String
@@ -89,6 +93,19 @@ final class CaptureCoordinator: ObservableObject {
     private var recordingToolbar: RecordingToolbarController?
     private var recordingEditor: RecordingEditorController?
 
+    var beforeCapture: (() -> Void)?
+    var onImageCopied: ((CGImage) -> Void)?
+    var allowsLauncher: Bool {
+        !isPreparingSelection && selectionController == nil && longStatusController == nil &&
+        longCaptureControl == nil && recordingToolbar == nil && !isRecordingOrStarting
+    }
+
+    private func copyImage(_ image: CGImage) {
+        let board = NSPasteboard.general
+        board.clearContents()
+        if board.writeObjects([NSImage(cgImage: image, size: .zero)]) { onImageCopied?(image) }
+    }
+
     var isRecordingOrStarting: Bool { screenRecorder != nil }
 
     init() {
@@ -103,16 +120,30 @@ final class CaptureCoordinator: ObservableObject {
         }
     }
 
+    var editingShortcutChanged: ((Bool) -> Void)?
+    var launcherShortcut: (() -> CaptureShortcut?)?
+
+    func suspendCaptureKey(_ suspend: Bool) {
+        if suspend { hotKeyManager.unregister() } else { hotKeyManager.register(shortcut) }
+    }
+
     func showShortcutSettings() {
+        editingShortcutChanged?(true)
         shortcutRecorder?.close()
         let recorder = ShortcutRecorderController(current: shortcut)
         shortcutRecorder = recorder
         recorder.onSave = { [weak self] newShortcut in
+            if let other = self?.launcherShortcut?(), newShortcut.conflicts(with: other) {
+                self?.shortcutRecorder?.showConflict()
+                return
+            }
             self?.shortcut = newShortcut
+            self?.editingShortcutChanged?(false)
             self?.shortcutRecorder?.close()
             self?.shortcutRecorder = nil
         }
         recorder.onCancel = { [weak self] in
+            self?.editingShortcutChanged?(false)
             self?.shortcutRecorder?.close()
             self?.shortcutRecorder = nil
         }
@@ -262,6 +293,7 @@ final class CaptureCoordinator: ObservableObject {
 
     func beginSelection() {
         guard selectionController == nil, !isPreparingSelection else { return }
+        beforeCapture?()
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return }
         isPreparingSelection = true
@@ -381,8 +413,7 @@ final class CaptureCoordinator: ObservableObject {
             }
         }
         controller.onFinish = { [weak self] edited in
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.writeObjects([NSImage(cgImage: edited, size: .zero)])
+            self?.copyImage(edited)
             self?.directAnnotationController?.close()
             self?.directAnnotationController = nil
             self?.closeOverlays()
@@ -434,8 +465,7 @@ final class CaptureCoordinator: ObservableObject {
     private func copy(rect: CGRect, screen: NSScreen) {
         Task {
             guard let image = await capture(rect: rect, screen: screen) else { return }
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.writeObjects([NSImage(cgImage: image, size: .zero)])
+            copyImage(image)
         }
     }
 
@@ -444,8 +474,7 @@ final class CaptureCoordinator: ObservableObject {
         let editor = ScreenshotEditorController(image: image, initialMode: AnnotationToolPreference().mode, screen: screen)
         editorController = editor
         editor.onFinish = { [weak self] edited in
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.writeObjects([NSImage(cgImage: edited, size: .zero)])
+            self?.copyImage(edited)
             self?.editorController?.close()
             self?.editorController = nil
         }
@@ -531,8 +560,7 @@ final class CaptureCoordinator: ObservableObject {
     }
 
     private func presentLongCaptureResult(_ image: CGImage) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.writeObjects([NSImage(cgImage: image, size: .zero)])
+        copyImage(image)
     }
 
     private func closeLongCaptureStatus() {

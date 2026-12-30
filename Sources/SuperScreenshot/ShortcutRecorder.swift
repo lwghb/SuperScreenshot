@@ -1,7 +1,7 @@
 import AppKit
 
 @MainActor
-final class ShortcutRecorderController: NSObject {
+final class ShortcutRecorderController: NSObject, NSWindowDelegate {
     var onSave: ((CaptureShortcut) -> Void)?
     var onCancel: (() -> Void)?
     private let current: CaptureShortcut
@@ -21,6 +21,7 @@ final class ShortcutRecorderController: NSObject {
             backing: .buffered,
             defer: false
         )
+        panel.delegate = self
         panel.title = L("设置截图快捷键")
         panel.isReleasedWhenClosed = false
 
@@ -71,7 +72,15 @@ final class ShortcutRecorderController: NSObject {
         }
     }
 
+    func showConflict() {
+        hintLabel.stringValue = L("快捷键已占用，请换一个")
+        NSSound.beep()
+    }
+
+    func windowWillClose(_ notification: Notification) { onCancel?() }
+
     func close() {
+        panel?.delegate = nil
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         panel?.orderOut(nil)
@@ -80,7 +89,7 @@ final class ShortcutRecorderController: NSObject {
 
     @objc private func cancelRecording() { onCancel?() }
 
-    private static func label(for event: NSEvent) -> String {
+    static func label(for event: NSEvent) -> String {
         switch event.keyCode {
         case 36: return "↩"
         case 48: return "⇥"
