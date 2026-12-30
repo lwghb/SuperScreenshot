@@ -77,7 +77,7 @@ final class CaptureCoordinator: ObservableObject {
     private var longSelectionBorder: SelectionBorderController?
     private var shortcutRecorder: ShortcutRecorderController?
     private var editorController: ScreenshotEditorController?
-    private var isCheckingCaptureAccess = false
+    private var isPreparingSelection = false
     private var isAutoScrolling = false
     private var autoScrollOriginalMouseLocation: CGPoint?
     private let longCapture = LongCaptureEngine()
@@ -261,29 +261,41 @@ final class CaptureCoordinator: ObservableObject {
     }
 
     func beginSelection() {
-        guard selectionController == nil, !isCheckingCaptureAccess else { return }
-        selectionSnapshots = Dictionary(uniqueKeysWithValues: NSScreen.screens.compactMap { screen in
-            guard let displayID = ScreenCapture.displayID(for: screen),
-                  let image = ScreenCapture.displaySnapshot(for: screen) else { return nil }
-            return (displayID, image)
-        })
-        isCheckingCaptureAccess = true
+        guard selectionController == nil, !isPreparingSelection else { return }
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return }
+        isPreparingSelection = true
+        guard CGPreflightScreenCaptureAccess() else {
+            defer { isPreparingSelection = false }
+            showPermissionError(ScreenCaptureError.captureFailed, hasAccess: false)
+            return
+        }
+
+        // Query Quartz concurrently, but freeze the desktop in this hotkey event.
+        // NSScreen and NSWindow stay on the main actor.
+        let frames = screens.map(\.frame)
+        let sharedWindows = Set(NSApp.windows.filter { $0.sharingType != .none }.map(\.windowNumber))
+        let candidates = Task.detached(priority: .userInitiated) {
+            WindowCandidate.discover(on: frames, sharedWindows: sharedWindows)
+        }
+        let ids = screens.compactMap { ScreenCapture.displayID(for: $0) }
+        selectionSnapshots = ScreenCapture.freezeDisplays(ids)
         Task {
-            defer { isCheckingCaptureAccess = false }
-            do {
-                try await ScreenCapture.verifyAccess()
-                showSelectionOverlay()
-            } catch {
-                showPermissionError(error)
+            defer { isPreparingSelection = false }
+            let windows = await candidates.value
+            let current = NSScreen.screens
+            guard current.map(\.frame) == frames,
+                  current.compactMap({ ScreenCapture.displayID(for: $0) }) == ids else {
+                selectionSnapshots.removeAll()
+                showError(ScreenCaptureError.displayNotFound.localizedDescription)
+                return
             }
+            showSelectionOverlay(screens: current, candidates: windows)
         }
     }
 
-    private func showSelectionOverlay() {
-        let screens = NSScreen.screens
-        guard !screens.isEmpty else { return }
-
-        let controller = SelectionOverlayController(screens: screens, snapshots: selectionSnapshots)
+    private func showSelectionOverlay(screens: [NSScreen], candidates: [WindowCandidate]) {
+        let controller = SelectionOverlayController(screens: screens, snapshots: selectionSnapshots, windowCandidates: candidates)
         selectionController = controller
         controller.onCancel = { [weak self] in self?.closeOverlays() }
         controller.onSelection = { [weak self] rect, screen in self?.showActions(for: rect, on: screen) }
@@ -590,9 +602,9 @@ final class CaptureCoordinator: ObservableObject {
         let alert = NSAlert(); alert.messageText = L("操作失败"); alert.informativeText = message; alert.runModal()
     }
 
-    private func showPermissionError(_ error: Error) {
+    private func showPermissionError(_ error: Error, hasAccess: Bool = CGPreflightScreenCaptureAccess()) {
         let alert = NSAlert()
-        if CGPreflightScreenCaptureAccess() {
+        if hasAccess {
             alert.messageText = L("无法读取屏幕内容")
             alert.informativeText = LF("系统已经显示“超强截图”有录屏权限，但本次截图仍然失败：%@\n\n请彻底退出并重新打开“超强截图”。如果仍然失败，把系统设置里的“超强截图”关闭再打开一次。", error.localizedDescription)
             alert.addButton(withTitle: L("好"))

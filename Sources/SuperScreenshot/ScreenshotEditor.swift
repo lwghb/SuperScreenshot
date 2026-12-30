@@ -962,6 +962,9 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
 
     func renderedImage() -> CGImage? {
         commitActiveText()
+        // Use the current crop (including a displayed translation), never the desktop.
+        // A transparent recording layer must not include its base image.
+        if drawsBaseImage && annotations.isEmpty { return image }
         guard let context = CGContext(
             data: nil,
             width: image.width,

@@ -11,10 +11,10 @@ final class SelectionOverlayController {
 
     private let snapshots: [CGDirectDisplayID: CGImage]
 
-    init(screens: [NSScreen], snapshots: [CGDirectDisplayID: CGImage] = [:]) {
+    init(screens: [NSScreen], snapshots: [CGDirectDisplayID: CGImage], windowCandidates: [WindowCandidate]) {
         self.screens = screens
         self.snapshots = snapshots
-        self.windowCandidates = WindowCandidate.discover(on: screens)
+        self.windowCandidates = windowCandidates
     }
 
     func show() {
@@ -41,11 +41,12 @@ final class SelectionOverlayController {
                 guard !clipped.isNull, clipped.width >= 10, clipped.height >= 10 else { return nil }
                 return clipped.offsetBy(dx: -screen.frame.minX, dy: -screen.frame.minY)
             }
+            let snapshot = snapshot(for: screen)
             let view = SelectionView(
                 frame: CGRect(origin: .zero, size: screen.frame.size),
                 windowFrames: candidates,
-                colorSampler: ScreenColorSampler(screen: screen, snapshot: snapshot(for: screen)),
-                backgroundSnapshot: snapshot(for: screen)
+                colorSampler: snapshot.map { ScreenColorSampler(image: $0, pointSize: screen.frame.size) },
+                backgroundSnapshot: snapshot
             )
             view.onCancel = { [weak self] in self?.onCancel?() }
             view.onSelection = { [weak self, weak window] local in
@@ -122,10 +123,9 @@ private final class ScreenColorSampler {
     private let bitmap: NSBitmapImageRep
     private let pointSize: CGSize
 
-    init?(screen: NSScreen, snapshot: CGImage? = nil) {
-        guard let image = snapshot ?? ScreenCapture.displaySnapshot(for: screen) else { return nil }
+    init(image: CGImage, pointSize: CGSize) {
         bitmap = NSBitmapImageRep(cgImage: image)
-        pointSize = screen.frame.size
+        self.pointSize = pointSize
     }
 
     func color(at point: CGPoint) -> NSColor? {
@@ -136,48 +136,37 @@ private final class ScreenColorSampler {
     }
 }
 
-private struct WindowCandidate {
+struct WindowCandidate: Sendable {
     let frame: CGRect
 
-    @MainActor
-    static func discover(on screens: [NSScreen]) -> [WindowCandidate] {
+    static func discover(on frames: [CGRect], sharedWindows: Set<Int>) -> [WindowCandidate] {
         guard let list = CGWindowListCopyWindowInfo(
             [.optionOnScreenOnly, .excludeDesktopElements],
             CGWindowID(kCGNullWindowID)
         ) as? [[String: Any]] else { return [] }
-        let mainTop = screens.first(where: { $0.frame.contains(CGPoint(x: 1, y: 1)) })?.frame.maxY
-            ?? screens.first?.frame.maxY
-            ?? 0
+        let mainTop = frames.first(where: { $0.contains(CGPoint(x: 1, y: 1)) })?.maxY
+            ?? frames.first?.maxY ?? 0
+        let ownPID = ProcessInfo.processInfo.processIdentifier
         return list.compactMap { info in
             guard (info[kCGWindowLayer as String] as? NSNumber)?.intValue == 0,
                   (info[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1 > 0.01,
-                  isCapturableAppWindow(info),
                   let bounds = info[kCGWindowBounds as String] as? [String: Any],
                   let quartzFrame = CGRect(dictionaryRepresentation: bounds as CFDictionary),
                   quartzFrame.width >= 40,
                   quartzFrame.height >= 40 else { return nil }
+            if (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == ownPID {
+                guard let number = (info[kCGWindowNumber as String] as? NSNumber)?.intValue,
+                      sharedWindows.contains(number) else { return nil }
+            }
             let appKitFrame = CGRect(
                 x: quartzFrame.minX,
                 y: mainTop - quartzFrame.maxY,
                 width: quartzFrame.width,
                 height: quartzFrame.height
             )
-            guard screens.contains(where: { $0.frame.intersects(appKitFrame) }) else { return nil }
+            guard frames.contains(where: { $0.intersects(appKitFrame) }) else { return nil }
             return WindowCandidate(frame: appKitFrame)
         }
-    }
-
-    @MainActor
-    private static func isCapturableAppWindow(_ info: [String: Any]) -> Bool {
-        let ownPID = ProcessInfo.processInfo.processIdentifier
-        guard (info[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == ownPID else {
-            return true
-        }
-        guard let number = (info[kCGWindowNumber as String] as? NSNumber)?.intValue,
-              let window = NSApp.windows.first(where: { $0.windowNumber == number }) else {
-            return false
-        }
-        return window.sharingType != .none
     }
 }
 

@@ -17,6 +17,10 @@
 
 `AppDelegate/全局快捷键` → `CaptureCoordinator.beginSelection()` → `SelectionOverlayController` → `DirectAnnotationController` → 剪贴板、长截图或录屏
 
+截图入口统一检查权限，主线程读取屏幕布局和本应用可共享窗口编号，`WindowCandidate.discover` 在后台查询窗口，同时 `ScreenCapture.freezeDisplays` 在本次触发事件内采集快照。覆盖层显示前复核屏幕布局，取色和裁剪复用同一快照。调整截图入口时保留重复触发保护，避免后台任务访问 AppKit 窗口。
+
+`ScreenshotEditorView.renderedImage()` 先提交输入中的文字。仅当画布包含底图且无标注时直接返回当前图片，其他情况保留合成流程。`CaptureResponseTests` 使用独立剪贴板检查裁剪边界，并模拟多屏快照失败重试。
+
 ### 截图翻译
 
 `DirectAnnotationController` 从当前选区发起 Vision OCR，在截图画布挂载 SwiftUI 遮罩，按识别、请求翻译和合成三个阶段切换内容。系统 Translation 或模型请求由遮罩视图承载。合成保留原图尺寸，根据 OCR 行的间距、对齐和字号合并连续文本，按段翻译后在各段像素区域内测量字体和行距，使用可容纳的最大字号并将译文垂直居中。合成时在原图文字区域对前景颜色取样，以段落主色绘制译文，并依照 Vision 词框给仍能唯一匹配的彩色片段着色。遮罩用 SwiftUI 时间轴驱动光环，通过可观察的段落计数更新进度。系统 Translation 按请求标识收集逐段结果，模型从 Chat Completions 流中的完整 JSON 字符串计算段落进度并在结束后校验整批译文。取消时卸载遮罩并取消等待中的任务，过期回调不更新画布。系统减少动态效果时停用光环动画。设置窗口按 SwiftUI 内容的理想高度调整 AppKit 面板。`ScreenshotTranslationProvider` 集中维护三个服务商的地址和默认模型，设置界面切换地址时通过 ScreenshotTranslationKeyStore 从应用支持目录加载对应的密钥文件。文件以 API 地址的 SHA-256 命名，目录权限 0700，文件权限 0600。推理开关存入 UserDefaults，模型请求只对已知官方端点和模型填充各自支持的参数。画布通过 `replaceImage` 切换底图，共用现有标注和剪贴板渲染。选区变化或编辑器关闭时取消翻译并清理状态。

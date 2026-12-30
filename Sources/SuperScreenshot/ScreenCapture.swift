@@ -53,9 +53,20 @@ struct ScreenCaptureSession: @unchecked Sendable {
 }
 
 enum ScreenCapture {
-    static func displaySnapshot(for screen: NSScreen) -> CGImage? {
-        guard CGPreflightScreenCaptureAccess(), let displayID = displayID(for: screen) else { return nil }
-        return CGDisplayCreateImage(displayID)
+    static func freezeDisplays(
+        _ ids: [CGDirectDisplayID],
+        capture: (CGDirectDisplayID) -> CGImage? = { CGDisplayCreateImage($0) }
+    ) -> [CGDirectDisplayID: CGImage] {
+        var snapshots: [CGDirectDisplayID: CGImage] = [:]
+        for id in ids where snapshots[id] == nil {
+            snapshots[id] = capture(id)
+        }
+        // Retry a transient miss before any overlay appears, so sampling and
+        // cropping use the same frozen frame even on a secondary screen.
+        for id in ids where snapshots[id] == nil {
+            snapshots[id] = capture(id)
+        }
+        return snapshots
     }
 
     static func crop(_ snapshot: CGImage, to rect: CGRect, on screen: NSScreen) -> CGImage? {
@@ -130,9 +141,6 @@ enum ScreenCapture {
             width: max(1, Int((sourceRect.width * scale).rounded())),
             height: max(1, Int((sourceRect.height * scale).rounded()))
         )
-    }
-    static func verifyAccess() async throws {
-        guard CGPreflightScreenCaptureAccess() else { throw ScreenCaptureError.captureFailed }
     }
     static func makeSession(
         displayID: CGDirectDisplayID,
