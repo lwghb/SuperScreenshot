@@ -93,7 +93,8 @@ final class CaptureCoordinator: ObservableObject {
     private var recordingToolbar: RecordingToolbarController?
     private var recordingEditor: RecordingEditorController?
 
-    var beforeCapture: (() -> Void)?
+    var prepareLauncherSnapshot: (() -> [WindowCandidate])?
+    var didFreezeLauncher: (() -> Void)?
     var onImageCopied: ((CGImage) -> Void)?
     var allowsLauncher: Bool {
         !isPreparingSelection && selectionController == nil && longStatusController == nil &&
@@ -293,7 +294,6 @@ final class CaptureCoordinator: ObservableObject {
 
     func beginSelection() {
         guard selectionController == nil, !isPreparingSelection else { return }
-        beforeCapture?()
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return }
         isPreparingSelection = true
@@ -306,15 +306,18 @@ final class CaptureCoordinator: ObservableObject {
         // Query Quartz concurrently, but freeze the desktop in this hotkey event.
         // NSScreen and NSWindow stay on the main actor.
         let frames = screens.map(\.frame)
+        // Floating panels are outside the normal window layer used by discover().
+        let floating = prepareLauncherSnapshot?() ?? []
         let sharedWindows = Set(NSApp.windows.filter { $0.sharingType != .none }.map(\.windowNumber))
         let candidates = Task.detached(priority: .userInitiated) {
             WindowCandidate.discover(on: frames, sharedWindows: sharedWindows)
         }
         let ids = screens.compactMap { ScreenCapture.displayID(for: $0) }
         selectionSnapshots = ScreenCapture.freezeDisplays(ids)
+        if !floating.isEmpty { didFreezeLauncher?() }
         Task {
             defer { isPreparingSelection = false }
-            let windows = await candidates.value
+            let windows = floating + (await candidates.value)
             let current = NSScreen.screens
             guard current.map(\.frame) == frames,
                   current.compactMap({ ScreenCapture.displayID(for: $0) }) == ids else {

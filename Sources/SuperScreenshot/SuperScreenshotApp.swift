@@ -45,7 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         launcher.canShow = { [weak self] in self?.coordinator.allowsLauncher == true }
-        coordinator.beforeCapture = { [weak self] in self?.launcher.hide() }
+        coordinator.prepareLauncherSnapshot = { [weak self] in self?.launcher.prepareForSnapshot() ?? [] }
+        coordinator.didFreezeLauncher = { [weak self] in self?.launcher.hide() }
+        launcher.captureRequested = { [weak self] in self?.coordinator.beginSelection() }
         coordinator.onImageCopied = { [weak self] in self?.launcher.didCopyScreenshot($0) }
         launcher.captureShortcut = { [weak self] in self?.coordinator.shortcut ?? .defaultShortcut }
         launcher.suspendCaptureKey = { [weak self] in self?.coordinator.suspendCaptureKey($0) }

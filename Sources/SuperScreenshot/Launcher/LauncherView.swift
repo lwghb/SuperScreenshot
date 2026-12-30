@@ -4,6 +4,8 @@ import AppKit
 struct LauncherView: View {
     @ObservedObject var model: QuickLauncher
     @FocusState private var focused: Bool
+    // Never feed provisional IME text back into the SwiftUI field.
+    @State private var committedQuery = ""
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -23,7 +25,8 @@ struct LauncherView: View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 Image(systemName: "magnifyingglass").foregroundColor(.secondary).font(.system(size: 22))
-                TextField(L("搜索应用…"), text: $model.query)
+                TextField(L("搜索应用…"), text: $committedQuery)
+                    .onChange(of: committedQuery) { model.query = $0 }
                     .textFieldStyle(.plain).font(.system(size: 21)).focused($focused)
                 Button {
                     model.cancelPreview()

@@ -96,6 +96,8 @@ enum AppCatalog {
             result.append(LaunchApplication(url: resolved, title: title, bundleID: identifier, names: LaunchApplication.aliases(values)))
             if result.count % 20 == 0 { onBatch?(result) }
         }
+        // The active copy may be running from a build folder or Downloads.
+        if roots == nil, Bundle.main.bundleURL.pathExtension == "app" { add(Bundle.main.bundleURL) }
         for directory in directories {
             if directory.pathExtension.lowercased() == "app" { add(directory); continue }
             guard let iterator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.isAliasFileKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }

@@ -157,3 +157,6 @@
 - SuperScreenshotApp 连接 CaptureCoordinator 和 Launcher/QuickLauncher。后者管理非激活面板、录键与生命周期。launcher.enabled 和 launcher.history 为独立的 UserDefaults 开关。CommandGesture 和 GlobalCommandListener 处理双击，组合键通过 GlobalHotKeyManager 按事件 ID 分发。AppCatalog 后台扫描应用。
 - LauncherView 和 LauncherSettings 继承系统 colorScheme。设置页使用独立标题栏、快捷启动与历史两组，开关保持原生辅助功能语义。检查时切换深浅色、权限和录键状态。
 - 开启记录后每 0.8 秒检查剪贴板，快速连续复制可能遗漏中间内容。截图成功复制后直接传递合成图。ClipboardArchive 串行归档到 Application Support/SuperScreenshot/ClipboardHistory，历史写入、重载和删除按发起顺序执行。缩略图按需读取，悬停任务延迟读取原件。策略与交互边界见 REQUIREMENTS 第 12 节和 QuickLauncherTests。
+
+- LauncherPanel 只观察本窗口当前编辑器的 NSTextStorage，临时组字用于查询，SwiftUI 绑定保留已提交文本。AppCatalog 默认优先加入主应用包。LauncherInputTests 用隐藏面板验证中英文组字与截图键分发。
+- CaptureCoordinator.beginSelection 在 freezeDisplays 前收集可见浮窗的 AppKit 坐标，冻结后关闭真实面板。浮窗按前后顺序排在普通窗口候选前，因其层级高于常规窗口。输入法组字时优先处理截图键，录制快捷键时除外。

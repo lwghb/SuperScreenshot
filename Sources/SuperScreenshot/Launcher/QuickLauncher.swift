@@ -311,7 +311,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         p.hasShadow = true
         p.animationBehavior = .none
         p.hidesOnDeactivate = false
-        p.sharingType = .none
+        p.sharingType = .readOnly
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.delegate = self
         p.launcher = self
@@ -320,6 +320,16 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         panel = p
         p.makeKeyAndOrderFront(nil)
         if enabled { scanIfNeeded() }
+    }
+
+    var captureRequested: (() -> Void)?
+
+    func prepareForSnapshot() -> [WindowCandidate] {
+        Self.snapshotCandidates([preview, panel].compactMap { $0 }.filter { $0.isVisible })
+    }
+
+    static func snapshotCandidates(_ windows: [NSWindow]) -> [WindowCandidate] {
+        windows.filter { $0.sharingType != .none }.map { WindowCandidate(frame: $0.frame) }
     }
 
     func hide() {
@@ -336,6 +346,12 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
 
     func windowDidResignKey(_ notification: Notification) {
         if !confirming && notification.object as? NSPanel === panel { hide() }
+    }
+
+    func handleCaptureKey(_ event: NSEvent) -> Bool {
+        guard !recordingKey, !suspended, captureShortcut().matches(event), let captureRequested else { return false }
+        if !event.isARepeat { captureRequested() }
+        return true
     }
 
     func handleKey(_ event: NSEvent) -> Bool {
@@ -395,7 +411,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
                 pop.isOpaque = false
                 pop.backgroundColor = .clear
                 pop.hasShadow = true
-                pop.sharingType = .none
+                pop.sharingType = .readOnly
                 pop.hidesOnDeactivate = false
                 pop.acceptsMouseMovedEvents = true
                 pop.contentView = NSHostingView(rootView: ImagePreview(image: image, size: frame.size,
@@ -433,12 +449,41 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     }
 }
 
-private final class LauncherPanel: NSPanel {
+final class LauncherPanel: NSPanel {
     weak var launcher: QuickLauncher?
+    private weak var observedStorage: NSTextStorage?
+
+    override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
+        let result = super.makeFirstResponder(responder)
+        let storage = (firstResponder as? NSTextView)?.textStorage
+        if observedStorage !== storage {
+            let center = NotificationCenter.default
+            let name = NSTextStorage.didProcessEditingNotification
+            if let old = observedStorage { center.removeObserver(self, name: name, object: old) }
+            observedStorage = storage
+            if let storage {
+                center.addObserver(self, selector: #selector(searchTextChanged(_:)), name: name, object: storage)
+            }
+        }
+        return result
+    }
+
+    @objc private func searchTextChanged(_ notification: Notification) {
+        guard observedStorage?.editedMask.contains(.editedCharacters) == true else { return }
+        // Read after the IME finishes updating its marked range. Never replace
+        // the field editor or write the provisional string into its binding.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let editor = firstResponder as? NSTextView,
+                  let launcher, launcher.query != editor.string else { return }
+            launcher.query = editor.string
+        }
+    }
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     override func sendEvent(_ event: NSEvent) {
         if event.type == .scrollWheel { launcher?.cancelPreview() }
+        if event.type == .keyDown, launcher?.handleCaptureKey(event) == true { return }
         if event.type == .keyDown, (firstResponder as? NSTextView)?.hasMarkedText() != true,
            launcher?.handleKey(event) == true { return }
         super.sendEvent(event)
