@@ -329,10 +329,7 @@ final class CaptureCoordinator: ObservableObject {
             guard let self else { return }
             self.directAnnotationController?.transitionToRecordingToolbar { [weak self] sourceFrame in
                 guard let self else { return }
-                self.directAnnotationController?.close()
-                self.directAnnotationController = nil
-                self.selectionController?.close()
-                self.selectionController = nil
+                self.closeOverlays()
                 self.recordingSelection = selection
                 if #available(macOS 13.0, *) {
                     let toolbar = RecordingToolbarController()

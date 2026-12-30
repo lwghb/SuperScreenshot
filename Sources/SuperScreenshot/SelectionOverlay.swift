@@ -189,6 +189,14 @@ private final class CaptureOverlayWindow: NSPanel {
     }
 }
 
+enum SelectionDamage {
+    static func frame(for rect: CGRect) -> CGRect {
+        // The dimensions extend beyond narrow selections and sit above their top edge.
+        let label = CGRect(x: rect.minX, y: rect.maxY, width: 160, height: 28)
+        return rect.union(label).insetBy(dx: -3, dy: -3)
+    }
+}
+
 private final class SelectionView: NSView {
     var onSelection: ((CGRect) -> Void)?
     var onCancel: (() -> Void)?
@@ -200,7 +208,7 @@ private final class SelectionView: NSView {
     private var isDraggingSelection = false
     private var trackingAreaRef: NSTrackingArea?
     private let colorSampler: ScreenColorSampler?
-    private let backgroundSnapshot: CGImage?
+    private let backgroundImage: NSImage?
     private var pointerLocation: CGPoint?
     private var pointerColor: NSColor?
     var isLocked = false { didSet { needsDisplay = true } }
@@ -208,7 +216,7 @@ private final class SelectionView: NSView {
     init(frame frameRect: NSRect, windowFrames: [CGRect], colorSampler: ScreenColorSampler?, backgroundSnapshot: CGImage?) {
         self.windowFrames = windowFrames
         self.colorSampler = colorSampler
-        self.backgroundSnapshot = backgroundSnapshot
+        self.backgroundImage = backgroundSnapshot.map { NSImage(cgImage: $0, size: frameRect.size) }
         super.init(frame: frameRect)
     }
 
@@ -249,10 +257,15 @@ private final class SelectionView: NSView {
         addTrackingArea(area)
         trackingAreaRef = area
     }
+    private func focusIfNeeded() {
+        guard let window else { return }
+        if !window.isKeyWindow { window.makeKey() }
+        if window.firstResponder !== self { window.makeFirstResponder(self) }
+    }
+
     override func mouseMoved(with event: NSEvent) {
         guard !isLocked, start == nil else { return }
-        window?.makeKey()
-        window?.makeFirstResponder(self)
+        focusIfNeeded()
         updatePointer(at: convert(event.locationInWindow, from: nil))
     }
     override func mouseExited(with event: NSEvent) {
@@ -264,8 +277,7 @@ private final class SelectionView: NSView {
     }
     override func mouseDown(with event: NSEvent) {
         guard !isLocked else { return }
-        window?.makeKey()
-        window?.makeFirstResponder(self)
+        focusIfNeeded()
         let point = convert(event.locationInWindow, from: nil)
         updatePointer(at: point)
         start = point
@@ -281,10 +293,17 @@ private final class SelectionView: NSView {
         let end = convert(event.locationInWindow, from: nil)
         updatePointer(at: end)
         guard isDraggingSelection || hypot(end.x - start.x, end.y - start.y) >= 3 else { return }
+        let previous = selection
         isDraggingSelection = true
         hoveredWindow = nil
         selection = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x-start.x), height: abs(end.y-start.y))
-        needsDisplay = true
+        if previous.isEmpty || selection.isEmpty {
+            // Entering or leaving a drag can replace the window highlight or centered hint.
+            needsDisplay = true
+        } else {
+            setNeedsDisplay(SelectionDamage.frame(for: previous))
+            setNeedsDisplay(SelectionDamage.frame(for: selection))
+        }
     }
     override func mouseUp(with event: NSEvent) {
         guard !isLocked else { return }
@@ -332,10 +351,17 @@ private final class SelectionView: NSView {
         needsDisplay = true
     }
     func updatePointer(at point: CGPoint) {
+        guard point != pointerLocation else { return }
+        // The desktop is frozen. Only a change of hovered window needs a full repaint.
+        if pointerColor != nil, let old = pointerLocation {
+            setNeedsDisplay(readoutFrame(at: old).insetBy(dx: -2, dy: -2))
+        }
         pointerLocation = point
         pointerColor = colorSampler?.color(at: point)
-        updateHoveredWindow(at: point)
-        needsDisplay = true
+        if pointerColor != nil {
+            setNeedsDisplay(readoutFrame(at: point).insetBy(dx: -2, dy: -2))
+        }
+        if start == nil { updateHoveredWindow(at: point) }
     }
     func setLockedSelection(_ rect: CGRect?) {
         selection = rect ?? .zero
@@ -344,8 +370,8 @@ private final class SelectionView: NSView {
         needsDisplay = true
     }
     override func draw(_ dirtyRect: NSRect) {
-        if let backgroundSnapshot {
-            NSImage(cgImage: backgroundSnapshot, size: bounds.size).draw(in: bounds, from: .zero, operation: .copy, fraction: 1)
+        if let backgroundImage {
+            backgroundImage.draw(in: bounds, from: .zero, operation: .copy, fraction: 1)
         }
         NSColor.black.withAlphaComponent(0.55).setFill(); bounds.fill()
         let highlighted = selection.isEmpty ? hoveredWindow : selection
@@ -363,11 +389,11 @@ private final class SelectionView: NSView {
         }
         NSGraphicsContext.current?.saveGraphicsState()
         NSBezierPath(rect: highlighted).addClip()
-        if let backgroundSnapshot {
+        if let backgroundImage {
             // Restore the captured pixels inside the selection instead of
             // punching through to the live desktop underneath the overlay.
             // This keeps the screenshot frozen until a live capture mode takes over.
-            NSImage(cgImage: backgroundSnapshot, size: bounds.size).draw(
+            backgroundImage.draw(
                 in: bounds,
                 from: .zero,
                 operation: .copy,
@@ -386,22 +412,26 @@ private final class SelectionView: NSView {
         drawColorReadout()
     }
 
-    private func drawColorReadout() {
-        guard !isLocked, let point = pointerLocation, let color = pointerColor else { return }
-        guard let value = currentColorValue() else { return }
-        let hint = L("按 C 复制当前色值")
-        let hintAttributes: [NSAttributedString.Key: Any] = [
-            .foregroundColor: NSColor.white.withAlphaComponent(0.72),
-            .font: NSFont.systemFont(ofSize: 10)
-        ]
-        let hintWidth = ceil(hint.size(withAttributes: hintAttributes).width)
-        let panelSize = CGSize(width: max(112, hintWidth + 14), height: 50)
+    private let hint = L("按 C 复制当前色值")
+    private let hintAttributes: [NSAttributedString.Key: Any] = [
+        .foregroundColor: NSColor.white.withAlphaComponent(0.72),
+        .font: NSFont.systemFont(ofSize: 10)
+    ]
+    private lazy var panelSize = CGSize(width: max(112, ceil(hint.size(withAttributes: hintAttributes).width) + 14), height: 50)
+
+    private func readoutFrame(at point: CGPoint) -> CGRect {
         var origin = CGPoint(x: point.x + 14, y: point.y - panelSize.height - 14)
         if origin.x + panelSize.width > bounds.maxX - 6 { origin.x = point.x - panelSize.width - 14 }
         if origin.y < bounds.minY + 6 { origin.y = point.y + 14 }
         origin.x = min(max(origin.x, bounds.minX + 6), bounds.maxX - panelSize.width - 6)
         origin.y = min(max(origin.y, bounds.minY + 6), bounds.maxY - panelSize.height - 6)
-        let panel = CGRect(origin: origin, size: panelSize)
+        return CGRect(origin: origin, size: panelSize)
+    }
+
+    private func drawColorReadout() {
+        guard !isLocked, let point = pointerLocation, let color = pointerColor else { return }
+        guard let value = currentColorValue() else { return }
+        let panel = readoutFrame(at: point)
         NSColor.black.withAlphaComponent(0.82).setFill()
         NSBezierPath(roundedRect: panel, xRadius: 7, yRadius: 7).fill()
         color.setFill()

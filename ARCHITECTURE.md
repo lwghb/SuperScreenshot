@@ -39,7 +39,7 @@
 | --- | --- | --- |
 | `SuperScreenshotApp.swift` | 应用生命周期、录屏状态图标、更新入口。`makeStatusMenu` 构建原生分组菜单，`menuWillOpen` 刷新快捷键、屏幕读取权限和登录项状态 | 菜单本地化、录屏状态切换 |
 | `CaptureCoordinator.swift` | 截图/长截图/录屏流程编排和控制器生命周期 | 覆盖层清理、异步状态、显示器归属 |
-| `SelectionOverlay.swift` | 多屏覆盖层、窗口识别、拖选、取色提示 | 坐标系、非激活窗口、键鼠事件 |
+| `SelectionOverlay.swift` | 多屏覆盖层、窗口识别、拖选、取色提示。每屏复用冻结底图，取色刷新新旧面板，拖选由 `SelectionDamage` 覆盖新旧边框和尺寸文字，高亮切换时整屏刷新 | 坐标系、非激活窗口、键鼠事件 |
 | `ScreenCapture.swift` | 权限、显示器快照、坐标与像素裁剪 | Retina、偏移显示器、系统版本 |
 | `DirectAnnotationController.swift` | 选区上的直接标注、选区调整、工具栏转场 | 截图/长截图/录屏入口一致性 |
 | `SharedAnnotationToolbar.swift` | 截图与录屏共享的标注工具栏 | 两类编辑器回调是否同步 |
