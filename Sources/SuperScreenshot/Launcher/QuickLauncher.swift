@@ -107,10 +107,16 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         lookup.run(delayed: delayed)
     }
 
+    // The visible body meets the menu bar. Only the transparent glow extends above it.
+    private static func panelArea(in visible: CGRect) -> CGRect {
+        CGRect(x: visible.minX + 10, y: visible.minY + 10,
+               width: visible.width - 20, height: visible.height - 10)
+    }
+
     private func expandPanel() {
         guard compactFrame == nil else { return }
         if let panel, let screen = panel.screen ?? NSScreen.main {
-            let area = screen.visibleFrame.insetBy(dx: 10, dy: 10)
+            let area = Self.panelArea(in: screen.visibleFrame)
             let body = panel.bodyFrame
             compactFrame = body
             let height = min(530, area.height)
@@ -120,7 +126,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     static func fittedChatFrame(_ body: CGRect, content: CGSize, visible: CGRect) -> CGRect {
-        let area = visible.insetBy(dx: 10, dy: 10)
+        let area = Self.panelArea(in: visible)
         // Grow in steps so streaming a row doesn't move the panel for each token.
         func extent(_ needed: CGFloat, _ current: CGFloat, _ limit: CGFloat) -> CGFloat {
             let extra = max(0, needed - current)
@@ -481,10 +487,11 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func preparedPanel(in visible: CGRect) -> LauncherPanel {
-        let w = min(704, visible.width - 20)
-        let h = min(300, visible.height - 20)
+        let area = Self.panelArea(in: visible)
+        let w = min(704, area.width)
+        let h = min(300, area.height)
         let origin = draggedPositions[NSValue(rect: visible)] ?? CGPoint(
-            x: (visible.midX - w/2).rounded(), y: (visible.minY + (visible.height-h)*0.64).rounded())
+            x: (area.midX - w/2).rounded(), y: area.maxY - h)
         let frame = CGRect(origin: origin, size: CGSize(width: w, height: h))
             .insetBy(dx: -LauncherSurface.inset, dy: -LauncherSurface.inset)
         if let panel, panel.frame.size == frame.size {
@@ -534,7 +541,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         defer { panel.dragOrigin = nil }
         let body = panel.bodyFrame
         guard let start = panel.dragOrigin, start != body.origin else { return }
-        let area = visible.insetBy(dx: 10, dy: 10)
+        let area = Self.panelArea(in: visible)
         draggedPositions[NSValue(rect: visible)] = CGPoint(
             x: max(area.minX, min(body.minX, area.maxX - body.width)),
             y: max(area.minY, min(body.minY, area.maxY - body.height)))

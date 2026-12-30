@@ -38,7 +38,7 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 
 ### 快捷启动与剪贴板历史
 
-菜单中「快捷启动」左侧的 ✓ 表示已启用。拖动放大镜、搜索栏上方或下方的空白、设置页标题即可移动窗口，本次运行期间按屏幕记住位置。
+菜单中「快捷启动」左侧的 ✓ 表示已启用。窗口默认在鼠标所在屏幕水平居中，上沿紧贴菜单栏下缘。拖动放大镜、搜索栏上方或下方的空白、设置页标题即可移动窗口，本次运行期间按屏幕记住位置。
 
 从菜单栏选择「快捷启动」，手动启用后双击 ⌘ 打开面板。双击需要输入监控权限，也可以选用自定义组合键。输入应用名称、拼音或首字母搜索，回车打开。中文输入法下可直接输入 super 搜索超强截图，无需先选字。齿轮进入设置，外观跟随系统。窗口使用多色流光，开启系统“减少动态效果”后保持静态。剪贴板选中项以淡蓝灰底色和细发光边框标示。按截图快捷键可截取当前面板及悬停预览，分享前请留意可见的剪贴板内容。
 
@@ -96,7 +96,7 @@ Right-click the menu bar icon to open **Translation Settings**. Choose English t
 
 ### Quick Launcher and clipboard history
 
-Enable Quick Launcher from the menu bar. A checkmark indicates it is enabled. Drag the magnifying glass, space above or below the search field, or the settings title to move the panel. Its position is remembered per display for the current session. Double-tap ⌘ (requires Input Monitoring) or set a custom shortcut. Search by name, pinyin or initials and press Return to launch. English queries also work during Chinese input composition. The screenshot shortcut captures the visible panel and hover preview, so check for private clipboard content before sharing. Use the gear for settings. Appearance follows macOS. Reduce Motion freezes the animated border. A subtle blue tint and glow mark the selected history card.
+Enable Quick Launcher from the menu bar. A checkmark indicates it is enabled. The launcher opens at the top center of the pointer’s screen, just below the menu bar. Drag the magnifying glass, space above or below the search field, or the settings title to move the panel. Its position is remembered per display for the current session. Double-tap ⌘ (requires Input Monitoring) or set a custom shortcut. Search by name, pinyin or initials and press Return to launch. English queries also work during Chinese input composition. The screenshot shortcut captures the visible panel and hover preview, so check for private clipboard content before sharing. Use the gear for settings. Appearance follows macOS. Reduce Motion freezes the animated border. A subtle blue tint and glow mark the selected history card.
 
 Clipboard history is separately opt-in. Use the mouse wheel over history to scroll horizontally. Hover over images to preview and click to copy. Seconds are hidden after the first minute. Up to 60 items are stored locally for up to 7 days (100 MiB total). Pausing keeps existing entries. History has no additional encryption and may include unmarked sensitive data.
 

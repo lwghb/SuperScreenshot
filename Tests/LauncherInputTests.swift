@@ -30,6 +30,8 @@ struct LauncherInputTests {
         #expect(dragHit(320, 32))
         #expect(!dragHit(34, 32))
         #expect(!dragHit(655, 32))
+        #expect(panel.bodyFrame.maxY == screen.maxY)
+        #expect(panel.bodyFrame.midX == screen.midX)
         let original = panel.bodyFrame.origin
         panel.dragOrigin = original
         panel.setFrameOrigin(CGPoint(x: 60, y: 120))
@@ -37,6 +39,8 @@ struct LauncherInputTests {
         let moved = panel.bodyFrame.origin
         let other = screen.offsetBy(dx: -1440, dy: 0)
         #expect(model.preparedPanel(in: other).bodyFrame.minX == original.x - 1440)
+        let offset = other.offsetBy(dx: 0, dy: -57)
+        #expect(model.preparedPanel(in: offset).bodyFrame.maxY == offset.maxY)
         #expect(model.preparedPanel(in: screen).bodyFrame.origin == moved)
         panel.dragOrigin = moved
         panel.setFrameOrigin(CGPoint(x: -300, y: -300))

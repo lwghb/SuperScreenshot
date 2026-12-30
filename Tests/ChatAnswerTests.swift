@@ -19,7 +19,10 @@ struct ChatAnswerTests {
         let wide = QuickLauncher.fittedChatFrame(frame, content: CGSize(width: 865, height: 100), visible: visible)
         #expect(wide.width >= 925 && wide.height == frame.height && visible.contains(wide))
         let maxed = QuickLauncher.fittedChatFrame(wide, content: CGSize(width: 4000, height: 2500), visible: visible)
-        #expect(maxed == visible.insetBy(dx: 10, dy: 10))
+        #expect(maxed == CGRect(x: -1270, y: 30, width: 1260, height: 770))
+        let pinned = CGRect(x: -992, y: visible.maxY - 530, width: 704, height: 530)
+        let taller = QuickLauncher.fittedChatFrame(pinned, content: CGSize(width: 800, height: 450), visible: visible)
+        #expect(taller.maxY == visible.maxY && taller.height > pinned.height)
         #expect(QuickLauncher.fittedChatFrame(maxed, content: .zero, visible: visible) == maxed)
     }
 
