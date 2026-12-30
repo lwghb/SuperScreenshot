@@ -138,3 +138,6 @@
 "Waiting for the first paragraph…" = "Waiting for the first paragraph…";
 "Step %lld / 3" = "Step %lld / 3";
 "Deep Thinking" = "Deep Thinking";
+"开机自动启动" = "Launch at Login";
+"开机自动启动（需批准）…" = "Launch at Login (Approval Required)…";
+"无法更改开机自动启动设置" = "Couldn’t change the launch at login setting";

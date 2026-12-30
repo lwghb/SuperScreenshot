@@ -138,3 +138,6 @@
 "Waiting for the first paragraph…" = "Warten auf den ersten Absatz …";
 "Step %lld / 3" = "Schritt %lld / 3";
 "Deep Thinking" = "Tiefes Nachdenken";
+"开机自动启动" = "Beim Anmelden öffnen";
+"开机自动启动（需批准）…" = "Beim Anmelden öffnen (Genehmigung erforderlich)…";
+"无法更改开机自动启动设置" = "Die Einstellung für den automatischen Start konnte nicht geändert werden";

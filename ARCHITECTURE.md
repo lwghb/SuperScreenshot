@@ -88,6 +88,7 @@
 
 ## 5. 本地持久化
 
+- 开机自动启动由系统登录项管理。SuperScreenshotApp.swift 在 macOS 13+ 通过 LoginAction 将 SMAppService.mainApp.status 映射到菜单操作，每次展开菜单及切换后重新读取，不写入 UserDefaults。
 当前通过 `UserDefaults.standard` 保存：
 
 | 键 | 含义 |

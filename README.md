@@ -11,6 +11,7 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 
 ### 功能
 
+- macOS 13 及以上可右击菜单栏图标，勾选“开机自动启动”，登录后在后台运行。默认关闭。macOS 12 可在系统偏好设置的“用户与群组”中手动添加登录项。
 - 区域截图与窗口自动识别
 - 多显示器与 Retina 高分辨率支持
 - 箭头、文字、矩形、椭圆及自由画笔（支持颜色和粗细调节）
@@ -58,6 +59,7 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 
 ### Features
 
+- On macOS 13 or later, right-click the menu bar icon and select Launch at Login to start in the background. Off by default.
 - Region capture and automatic window detection
 - Multi-display and Retina support
 - Arrow, text, rectangle, ellipse, and freehand annotations with adjustable brush color and width

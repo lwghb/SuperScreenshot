@@ -1,6 +1,21 @@
 import AppKit
 import Foundation
 import Sparkle
+import ServiceManagement
+
+@available(macOS 13, *)
+enum LoginAction {
+    case enable, disable, requestApproval
+
+    init(status: SMAppService.Status) {
+        switch status {
+        case .enabled: self = .disable
+        case .requiresApproval: self = .requestApproval
+        case .notRegistered, .notFound: self = .enable
+        @unknown default: self = .requestApproval
+        }
+    }
+}
 
 @main
 @MainActor
@@ -8,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     let coordinator = CaptureCoordinator()
     private var statusItem: NSStatusItem!
     private var statusMenu: NSMenu?
+    private var loginItem: NSMenuItem?
     private var shortcutItem: NSMenuItem!
     private var aboutWindowController: AboutWindowController?
     private var translationSettingsController: ScreenshotTranslationSettingsController?
@@ -50,6 +66,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(.separator())
         shortcutItem = menu.addItem(withTitle: "", action: #selector(showShortcut), keyEquivalent: "")
         menu.addItem(withTitle: L("Translation Settings…"), action: #selector(showTranslationSettings), keyEquivalent: "")
+        if #available(macOS 13, *) {
+            loginItem = menu.addItem(withTitle: L("开机自动启动"), action: #selector(toggleLoginItem), keyEquivalent: "")
+        }
         menu.addItem(withTitle: L("检查系统权限…"), action: #selector(checkPermissions), keyEquivalent: "")
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
         let versionItem = menu.addItem(withTitle: LF("版本 %@", version), action: nil, keyEquivalent: "")
@@ -131,7 +150,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return image
     }
 
-    func menuWillOpen(_ menu: NSMenu) { updateShortcutTitle() }
+    func menuWillOpen(_ menu: NSMenu) {
+        updateShortcutTitle()
+        if #available(macOS 13, *) { refreshLoginItem() }
+    }
+
+    @available(macOS 13, *)
+    private func refreshLoginItem() {
+        let action = LoginAction(status: SMAppService.mainApp.status)
+        loginItem?.state = action == .disable ? .on : .off
+        loginItem?.title = action == .requestApproval ? L("开机自动启动（需批准）…") : L("开机自动启动")
+    }
+
+    @available(macOS 13, *)
+    @objc private func toggleLoginItem() {
+        let service = SMAppService.mainApp
+        defer { refreshLoginItem() }
+        do {
+            switch LoginAction(status: service.status) {
+            case .disable: try service.unregister()
+            case .enable: try service.register()
+            case .requestApproval:
+                SMAppService.openSystemSettingsLoginItems()
+                return
+            }
+            if service.status == .requiresApproval {
+                SMAppService.openSystemSettingsLoginItems()
+            }
+        } catch {
+            let alert = NSAlert()
+            alert.messageText = L("无法更改开机自动启动设置")
+            alert.informativeText = error.localizedDescription
+            alert.addButton(withTitle: L("打开系统设置"))
+            alert.addButton(withTitle: L("取消"))
+            NSApp.activate(ignoringOtherApps: true)
+            if alert.runModal() == .alertFirstButtonReturn {
+                SMAppService.openSystemSettingsLoginItems()
+            }
+        }
+    }
+
     private func updateShortcutTitle() {
         shortcutItem?.title = LF("设置快捷键…  %@", coordinator.shortcut.title)
     }
