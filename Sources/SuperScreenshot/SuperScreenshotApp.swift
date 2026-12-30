@@ -24,7 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var statusMenu: NSMenu?
     private var loginItem: NSMenuItem?
-    private var shortcutItem: NSMenuItem!
+    private var captureItem: NSMenuItem!
+    private var permissionItem: NSMenuItem!
     private var aboutWindowController: AboutWindowController?
     private var translationSettingsController: ScreenshotTranslationSettingsController?
     private let updaterController = SPUStandardUpdaterController(
@@ -60,29 +61,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func installStatusMenu() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: L("超强截图"))
-        let menu = NSMenu()
+        let items = Self.makeStatusMenu()
+        let menu = items.menu
         menu.delegate = self
-        menu.addItem(withTitle: L("开始截图"), action: #selector(beginCapture), keyEquivalent: "")
-        menu.addItem(.separator())
-        shortcutItem = menu.addItem(withTitle: "", action: #selector(showShortcut), keyEquivalent: "")
-        menu.addItem(withTitle: L("Translation Settings…"), action: #selector(showTranslationSettings), keyEquivalent: "")
-        if #available(macOS 13, *) {
-            loginItem = menu.addItem(withTitle: L("开机自动启动"), action: #selector(toggleLoginItem), keyEquivalent: "")
-        }
-        menu.addItem(withTitle: L("检查系统权限…"), action: #selector(checkPermissions), keyEquivalent: "")
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—"
-        let versionItem = menu.addItem(withTitle: LF("版本 %@", version), action: nil, keyEquivalent: "")
-        versionItem.isEnabled = false
-        let updateItem = menu.addItem(withTitle: L("检查更新…"), action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
-        menu.addItem(.separator())
-        menu.addItem(withTitle: L("关于超强截图…"), action: #selector(showAbout), keyEquivalent: "")
-        menu.addItem(.separator())
-        menu.addItem(withTitle: L("退出超强截图"), action: #selector(quit), keyEquivalent: "")
-        for item in menu.items { item.target = self }
-        updateItem.target = updaterController
+        for item in menu.items where !item.isSeparatorItem { item.target = self }
+        items.update.target = updaterController
+        captureItem = items.capture
+        permissionItem = items.permission
+        loginItem = items.login
         statusMenu = menu
         configureStatusMenuButton()
-        updateShortcutTitle()
+    }
+
+    static func makeStatusMenu() -> (menu: NSMenu, capture: NSMenuItem, permission: NSMenuItem,
+                                     login: NSMenuItem?, update: NSMenuItem) {
+        let menu = NSMenu()
+        menu.minimumWidth = 220
+        @discardableResult
+        func add(_ title: String, _ symbol: String, _ action: Selector) -> NSMenuItem {
+            let item = menu.addItem(withTitle: L(title), action: action, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: 14, weight: .regular))
+            return item
+        }
+
+        let capture = add("开始截图", "viewfinder", #selector(beginCapture))
+        menu.addItem(.separator())
+        add("快捷键设置…", "keyboard", #selector(showShortcut))
+        add("Translation Settings…", "character.bubble", #selector(showTranslationSettings))
+        let permission = add("检查系统权限", "shield", #selector(checkPermissions))
+        var login: NSMenuItem?
+        if #available(macOS 13, *) {
+            login = add("开机自动启动", "power", #selector(toggleLoginItem))
+        }
+        menu.addItem(.separator())
+        let update = add("检查更新", "arrow.triangle.2.circlepath", #selector(SPUStandardUpdaterController.checkForUpdates(_:)))
+        add("关于超强截图", "info.circle", #selector(showAbout))
+        menu.addItem(.separator())
+        add("退出超强截图", "rectangle.portrait.and.arrow.right", #selector(quit))
+        return (menu, capture, permission, login, update)
     }
 
     private func updateStatusItem(recording: Bool) {
@@ -151,7 +168,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuWillOpen(_ menu: NSMenu) {
-        updateShortcutTitle()
+        Self.updateCaptureItem(captureItem, shortcut: coordinator.shortcut)
+        permissionItem.state = CGPreflightScreenCaptureAccess() ? .on : .off
         if #available(macOS 13, *) { refreshLoginItem() }
     }
 
@@ -159,7 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func refreshLoginItem() {
         let action = LoginAction(status: SMAppService.mainApp.status)
         loginItem?.state = action == .disable ? .on : .off
-        loginItem?.title = action == .requestApproval ? L("开机自动启动（需批准）…") : L("开机自动启动")
+        loginItem?.title = action == .requestApproval ? L("开机自动启动（需批准）") : L("开机自动启动")
     }
 
     @available(macOS 13, *)
@@ -190,9 +208,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func updateShortcutTitle() {
-        shortcutItem?.title = LF("设置快捷键…  %@", coordinator.shortcut.title)
+    static func updateCaptureItem(_ item: NSMenuItem, shortcut: CaptureShortcut) {
+        // AppKit uses control characters for special keys, not the recorder's display labels.
+        let special: [UInt16: String] = [
+            36: "\r", 48: "\t", 49: " ", 51: "\u{8}", 115: "\u{F729}", 116: "\u{F72C}",
+            117: "\u{F728}", 119: "\u{F72B}", 121: "\u{F72D}", 123: "\u{F702}",
+            124: "\u{F703}", 125: "\u{F701}", 126: "\u{F700}"
+        ]
+        let key = special[shortcut.keyCode] ?? shortcut.keyLabel.lowercased()
+        let fits = key.utf16.count == 1
+        item.title = fits ? L("开始截图") : L("开始截图") + "  " + shortcut.title
+        item.keyEquivalent = fits ? key : ""
+        item.keyEquivalentModifierMask = NSEvent.ModifierFlags(rawValue: shortcut.modifiersRaw)
     }
+
     @objc private func beginCapture() { coordinator.beginSelection() }
     @objc private func stopRecordingFromStatusItem() {
         if #available(macOS 13.0, *) { coordinator.toggleScreenRecording() }

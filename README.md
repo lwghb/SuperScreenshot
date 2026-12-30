@@ -22,7 +22,7 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 - 可选系统声音录制，不采集麦克风
 - 录屏预览、片段裁剪、标注、保存及复制到剪贴板
 - 鼠标取色，按 `C` 复制当前色值
-- 自定义全局截图快捷键
+- 自定义全局截图快捷键，当前组合显示在“开始截图”旁。“检查系统权限”旁的对勾表示已获屏幕读取权限。点击“关于超强截图”查看版本。
 - 完成后自动复制到剪贴板
 - 内置安全的自动更新检查
 - 截图原位翻译，支持切换原图和译图
@@ -69,7 +69,7 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 - Optional system-audio capture without microphone input
 - Recording preview, trimming, annotation, saving, and clipboard export
 - On-screen color picker — press `C` to copy the current color
-- Customizable global capture shortcut
+- The current shortcut appears next to the capture command. A checkmark beside Check System Permissions indicates screen access. Open About SuperScreenshot to see the version.
 - Automatically copies the finished capture to the clipboard
 - Built-in secure update checks
 - In-place screenshot translation with original and translated previews

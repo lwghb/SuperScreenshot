@@ -1,8 +1,8 @@
 "超强截图" = "SuperScreenshot";
 "开始截图" = "New Screenshot";
-"检查系统权限…" = "Check System Permissions…";
+"检查系统权限" = "Check System Permissions";
 "退出超强截图" = "Quit SuperScreenshot";
-"设置快捷键…  %@" = "Set Shortcut…  %@";
+"快捷键设置…" = "Set Shortcut…";
 "版本 %@" = "Version %@";
 "未知" = "Unknown";
 "编辑" = "Edit";
@@ -67,7 +67,7 @@
 "发送电子邮件" = "Send an Email";
 "版权与许可证" = "Copyright & License";
 "截图内容仅在本机处理，不会上传到服务器。" = "Screenshots are processed only on your Mac and are never uploaded.";
-"检查更新…" = "Check for Updates…";
+"检查更新" = "Check for Updates";
 "系统声音" = "System Audio";
 "录制电脑播放的声音，不录制麦克风" = "Record audio played by your Mac, without recording the microphone";
 "保留系统声音" = "Keep System Audio";
@@ -139,5 +139,5 @@
 "Step %lld / 3" = "Step %lld / 3";
 "Deep Thinking" = "Deep Thinking";
 "开机自动启动" = "Launch at Login";
-"开机自动启动（需批准）…" = "Launch at Login (Approval Required)…";
+"开机自动启动（需批准）" = "Launch at Login (Approval Required)";
 "无法更改开机自动启动设置" = "Couldn’t change the launch at login setting";
