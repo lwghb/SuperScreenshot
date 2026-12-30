@@ -24,6 +24,7 @@ struct LauncherView: View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 Image(systemName: "magnifyingglass").foregroundColor(.secondary).font(.system(size: 22))
+                    .overlay(LauncherDragArea().padding(-10))
                 TextField(L("搜索应用…"), text: $model.committedQuery)
                     .textFieldStyle(.plain).font(.system(size: 21)).focused($focused)
                 Button {
@@ -34,6 +35,8 @@ struct LauncherView: View {
                 }.help(L("快捷启动设置"))
                 Button("esc") { model.hide() }.keyBadge()
             }.padding(.horizontal, 22).frame(height: 68)
+                .overlay(alignment: .top) { LauncherDragArea().frame(height: 16) }
+                .overlay(alignment: .bottom) { LauncherDragArea().frame(height: 16) }
             Divider()
             Group {
                 if model.searching { results }
@@ -220,5 +223,27 @@ struct ImagePreview: View {
                         .foregroundColor(.white).padding(6).background(.black.opacity(0.65)).cornerRadius(6).padding(6)
                 }.clipped().cornerRadius(9).padding(8)
         }.buttonStyle(.plain).background(.regularMaterial).cornerRadius(16).onHover(perform: hover)
+    }
+}
+
+/// Limit native window dragging to explicit header regions, outside the editor and buttons.
+struct LauncherDragArea: NSViewRepresentable {
+    func makeNSView(context: Context) -> DragView { DragView() }
+    func updateNSView(_ view: DragView, context: Context) {}
+
+    final class DragView: NSView {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func resetCursorRects() {
+            addCursorRect(bounds, cursor: .openHand)
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            guard let panel = window as? LauncherPanel else { return }
+            panel.launcher?.cancelPreview()
+            panel.wheel.stop()
+            panel.dragOrigin = panel.bodyFrame.origin
+            panel.performDrag(with: event)
+        }
     }
 }

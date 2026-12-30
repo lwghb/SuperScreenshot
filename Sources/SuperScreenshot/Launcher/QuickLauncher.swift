@@ -43,6 +43,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     private var expiryTimer: Timer?
     private var lastChange = 0
     private var panel: LauncherPanel?
+    private var draggedPositions: [NSValue: CGPoint] = [:]
     private var preview: NSPanel?
     private var previewTask: Task<Void, Never>?
     private var leaveTask: Task<Void, Never>?
@@ -349,7 +350,9 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     func preparedPanel(in visible: CGRect) -> LauncherPanel {
         let w = min(704, visible.width - 20)
         let h = min(300, visible.height - 20)
-        let frame = CGRect(x: (visible.midX - w/2).rounded(), y: (visible.minY + (visible.height-h)*0.64).rounded(), width: w, height: h)
+        let origin = draggedPositions[NSValue(rect: visible)] ?? CGPoint(
+            x: (visible.midX - w/2).rounded(), y: (visible.minY + (visible.height-h)*0.64).rounded())
+        let frame = CGRect(origin: origin, size: CGSize(width: w, height: h))
             .insetBy(dx: -LauncherSurface.inset, dy: -LauncherSurface.inset)
         if let panel, panel.frame.size == frame.size {
             if panel.frame.origin != frame.origin { panel.setFrameOrigin(frame.origin) }
@@ -357,6 +360,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         }
         panel?.contentView = nil
         let p = LauncherPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        p.isMovable = true
         p.level = .floating
         p.isOpaque = false
         p.backgroundColor = .clear
@@ -393,7 +397,18 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
+    func rememberDrag(_ panel: LauncherPanel, in visible: CGRect) {
+        defer { panel.dragOrigin = nil }
+        let body = panel.bodyFrame
+        guard let start = panel.dragOrigin, start != body.origin else { return }
+        let area = visible.insetBy(dx: 10, dy: 10)
+        draggedPositions[NSValue(rect: visible)] = CGPoint(
+            x: max(area.minX, min(body.minX, area.maxX - body.width)),
+            y: max(area.minY, min(body.minY, area.maxY - body.height)))
+    }
+
     func endPresentation() {
+        if let panel, let screen = panel.screen { rememberDrag(panel, in: screen.visibleFrame) }
         if presented { presented = false }
         session += 1
         cancelRecordingKey()
@@ -516,6 +531,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
 
 final class LauncherPanel: NSPanel {
     weak var launcher: QuickLauncher?
+    var dragOrigin: CGPoint?
     var bodyFrame: CGRect {
         frame.insetBy(dx: LauncherSurface.inset, dy: LauncherSurface.inset)
     }

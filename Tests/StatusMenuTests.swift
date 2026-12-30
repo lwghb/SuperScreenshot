@@ -13,6 +13,16 @@ struct StatusMenuTests {
         #expect(items.menu.items.filter { !$0.isSeparatorItem }.allSatisfy { $0.image != nil && $0.action != nil })
     }
 
+    @Test func launcherCheckmarkFollowsEnablement() {
+        let items = AppDelegate.makeStatusMenu()
+        #expect(items.launcher === items.menu.item(at: 1))
+        #expect(items.launcher.state == .off)
+        AppDelegate.updateLauncherItem(items.launcher, enabled: true)
+        #expect(items.launcher.state == .on)
+        AppDelegate.updateLauncherItem(items.launcher, enabled: false)
+        #expect(items.launcher.state == .off)
+    }
+
     @Test func captureShortcutFollowsSettings() {
         let items = AppDelegate.makeStatusMenu()
         AppDelegate.updateCaptureItem(items.capture, shortcut: .defaultShortcut)

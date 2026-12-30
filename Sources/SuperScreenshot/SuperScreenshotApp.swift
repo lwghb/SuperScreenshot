@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var statusMenu: NSMenu?
     private var loginItem: NSMenuItem?
+    private var launcherItem: NSMenuItem!
     private var captureItem: NSMenuItem!
     private var permissionItem: NSMenuItem!
     private var aboutWindowController: AboutWindowController?
@@ -83,6 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         for item in menu.items where !item.isSeparatorItem { item.target = self }
         items.update.target = updaterController
+        launcherItem = items.launcher
         captureItem = items.capture
         permissionItem = items.permission
         loginItem = items.login
@@ -90,7 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         configureStatusMenuButton()
     }
 
-    static func makeStatusMenu() -> (menu: NSMenu, capture: NSMenuItem, permission: NSMenuItem,
+    static func makeStatusMenu() -> (menu: NSMenu, capture: NSMenuItem, launcher: NSMenuItem, permission: NSMenuItem,
                                      login: NSMenuItem?, update: NSMenuItem) {
         let menu = NSMenu()
         menu.minimumWidth = 220
@@ -103,7 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         let capture = add("开始截图", "viewfinder", #selector(beginCapture))
-        add("快捷启动", "magnifyingglass", #selector(openLauncher))
+        let launcher = add("快捷启动", "magnifyingglass", #selector(openLauncher))
         menu.addItem(.separator())
         add("快捷键设置…", "keyboard", #selector(showShortcut))
         add("Translation Settings…", "character.bubble", #selector(showTranslationSettings))
@@ -117,7 +119,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("关于超强截图", "info.circle", #selector(showAbout))
         menu.addItem(.separator())
         add("退出超强截图", "rectangle.portrait.and.arrow.right", #selector(quit))
-        return (menu, capture, permission, login, update)
+        return (menu, capture, launcher, permission, login, update)
     }
 
     private func updateStatusItem(recording: Bool) {
@@ -187,6 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuWillOpen(_ menu: NSMenu) {
         Self.updateCaptureItem(captureItem, shortcut: coordinator.shortcut)
+        Self.updateLauncherItem(launcherItem, enabled: launcher.enabled)
         permissionItem.state = CGPreflightScreenCaptureAccess() ? .on : .off
         if #available(macOS 13, *) { refreshLoginItem() }
     }
@@ -224,6 +227,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 SMAppService.openSystemSettingsLoginItems()
             }
         }
+    }
+
+    static func updateLauncherItem(_ item: NSMenuItem, enabled: Bool) {
+        item.state = enabled ? .on : .off
     }
 
     static func updateCaptureItem(_ item: NSMenuItem, shortcut: CaptureShortcut) {

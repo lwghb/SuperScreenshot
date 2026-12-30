@@ -22,7 +22,8 @@ struct LauncherSettings: View {
                         .frame(width: 27, height: 27).background(Circle().fill(Color.secondary.opacity(0.12)))
                 }.help(L("返回搜索"))
                 Text(L("快捷启动设置")).font(.system(size: 18, weight: .semibold))
-                Spacer()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .overlay(LauncherDragArea())
                 if let error = model.errorText {
                     Button { model.errorText = nil } label: {
                         Label(error, systemImage: "exclamationmark.circle").foregroundColor(.red)
