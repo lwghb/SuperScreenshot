@@ -8,6 +8,7 @@
 - 最低系统版本为 macOS 12.0。
 - 截图和录屏基于 ScreenCaptureKit/CoreGraphics；视频编辑与导出使用 AVFoundation。
 - 更新使用 Sparkle 2。
+- 应用图标以 `AppBundle/Assets/SuperScreenshot.iconset` 为源。`build-app.sh` 复制同目录已验证的 ICNS。更换图标时用 `iconutil` 生成并反解，逐像素核对全部 10 个尺寸。本版在 ic04、ic05 的 ARGB 数据末尾各补一个零字节并更新块和文件长度，避免系统解码遗漏末尾的蓝色分量。
 - 发布产物为同时包含 arm64 与 x86_64 的 Universal 应用和 ZIP。
 
 ## 2. 核心流程

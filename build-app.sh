@@ -25,9 +25,7 @@ lipo -create "$ARM/arm64-apple-macosx/release/SuperScreenshot" "$INTEL/x86_64-ap
 rm -rf "$APP/Contents/Frameworks/Sparkle.framework"
 ditto "$ARM/arm64-apple-macosx/release/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 cp "$PLIST" "$APP/Contents/Info.plist"
-if [ -f "$ROOT/AppBundle/Assets/SuperScreenshot.icns" ]; then
-    cp "$ROOT/AppBundle/Assets/SuperScreenshot.icns" "$APP/Contents/Resources/SuperScreenshot.icns"
-fi
+cp "$ROOT/AppBundle/Assets/SuperScreenshot.icns" "$APP/Contents/Resources/SuperScreenshot.icns"
 for LPROJ in "$ROOT"/AppBundle/Localizations/*.lproj; do
     [ -d "$LPROJ" ] || continue
     rm -rf "$APP/Contents/Resources/$(basename "$LPROJ")"
