@@ -38,7 +38,7 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 
 ### 快捷启动与剪贴板历史
 
-从菜单栏选择「快捷启动」，手动启用后双击 ⌘ 打开面板。双击需要输入监控权限，也可以选用自定义组合键。输入应用名称、拼音或首字母搜索，回车打开。中文输入法下可直接输入 super 搜索超强截图，无需先选字。齿轮进入设置，外观跟随系统。窗口使用多色流光，开启系统“减少动态效果”后保持静态。剪贴板选中项以渐变底色和发光边框标示。按截图快捷键可截取当前面板及悬停预览，分享前请留意可见的剪贴板内容。
+从菜单栏选择「快捷启动」，手动启用后双击 ⌘ 打开面板。双击需要输入监控权限，也可以选用自定义组合键。输入应用名称、拼音或首字母搜索，回车打开。中文输入法下可直接输入 super 搜索超强截图，无需先选字。齿轮进入设置，外观跟随系统。窗口使用多色流光，开启系统“减少动态效果”后保持静态。剪贴板选中项以淡蓝灰底色和细发光边框标示。按截图快捷键可截取当前面板及悬停预览，分享前请留意可见的剪贴板内容。
 
 剪贴板历史独立开启，默认关闭。在历史列表上滚动鼠标滚轮可平滑横向浏览，悬停图片预览原图，点击复制。满一分钟后不再显示秒。仅在本机保存最近 60 条，最长 7 天，合计不超过 100 MiB。暂停保留已有记录。历史未单独加密，未标记的敏感内容也可能被记录，复制前可暂停。
 
@@ -86,7 +86,7 @@ Right-click the menu bar icon to open **Translation Settings**. Choose English t
 
 ### Quick Launcher and clipboard history
 
-Enable Quick Launcher from the menu bar. Double-tap ⌘ (requires Input Monitoring) or set a custom shortcut. Search by name, pinyin or initials and press Return to launch. English queries also work during Chinese input composition. The screenshot shortcut captures the visible panel and hover preview, so check for private clipboard content before sharing. Use the gear for settings. Appearance follows macOS. Reduce Motion freezes the animated border. A gradient and glow mark the selected history card.
+Enable Quick Launcher from the menu bar. Double-tap ⌘ (requires Input Monitoring) or set a custom shortcut. Search by name, pinyin or initials and press Return to launch. English queries also work during Chinese input composition. The screenshot shortcut captures the visible panel and hover preview, so check for private clipboard content before sharing. Use the gear for settings. Appearance follows macOS. Reduce Motion freezes the animated border. A subtle blue tint and glow mark the selected history card.
 
 Clipboard history is separately opt-in. Use the mouse wheel over history to scroll horizontally. Hover over images to preview and click to copy. Seconds are hidden after the first minute. Up to 60 items are stored locally for up to 7 days (100 MiB total). Pausing keeps existing entries. History has no additional encryption and may include unmarked sensitive data.
 

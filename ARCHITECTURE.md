@@ -164,4 +164,4 @@
 - 快捷启动启用后 QuickLauncher 在后台按目录层级扫描，首次每 20 条发布增量结果，后续扫描保留旧索引至完成。preparedPanel 预布局并按窗口尺寸复用，关闭时结束编辑、清空输入，禁用并关闭或退出时释放。剪贴板检查推迟到展示之后。
 - LauncherView 用 LazyHStack 按需生成卡片。LauncherPanel 仅对历史区命中的 NSScrollView 转换滚轮输入，HistoryWheel 以实际帧间隔做指数插值，停止时释放定时器。HistoryWheelTests 覆盖目标累加、反向、限位、不同刷新率和实际列表命中。
 - HistoryAge 按复制时刻计算显示单位和下一次变化时间。HistoryAgeLabel 只在面板展示期间挂载，用可取消的 SwiftUI task 等待该边界，不用全局秒级刷新。
-- LauncherSurface 在 NSHostingView 之外留 40 点绘制空间，以固定圆角遮罩和旋转的 CAGradientLayer 实现流光，显示、隐藏与减少动态效果控制动画。LauncherPanel.bodyFrame 供截图吸附和预览定位使用。HistoryCard.cardBackground 绘制选中渐变和双层发光。HistoryWheelTests 验证尺寸、命中区域和动画开关。
+- LauncherSurface 在 NSHostingView 之外留 40 点绘制空间，以固定圆角遮罩和旋转的 CAGradientLayer 实现流光，显示、隐藏与减少动态效果控制动画。LauncherPanel.bodyFrame 供截图吸附和预览定位使用。HistoryCard.cardBackground 绘制低饱和选中底色与淡蓝光晕。首尾留白位于卡片的滚动定位范围内，避免 scrollTo 切掉留白。HistoryWheelTests 验证尺寸、命中区域和动画开关。

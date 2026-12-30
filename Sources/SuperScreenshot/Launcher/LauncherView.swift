@@ -79,14 +79,17 @@ struct LauncherView: View {
             } else {
                 ScrollViewReader { scroll in
                     ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 12) {
+                        LazyHStack(spacing: 0) {
                             ForEach(Array(model.history.enumerated()), id: \.element.id) { index, item in
                                 HistoryCard(item: item, selected: index == model.selection, model: model)
+                                    // Include the gutters in scrollTo's target, including on reopen.
+                                    .padding(.leading, index == 0 ? 24 : 6)
+                                    .padding(.trailing, index == model.history.count - 1 ? 24 : 6)
                                     .id(item.id)
                             }
-                        }.padding(.horizontal, 24)
+                        }.padding(.vertical, 7)
                     }.onChange(of: model.selection) { index in
-                        if model.history.indices.contains(index) { scroll.scrollTo(model.history[index].id) }
+                        if model.history.indices.contains(index) { scroll.scrollTo(model.history[index].id, anchor: index == 0 ? .leading : nil) }
                     }.onChange(of: model.presented) { shown in
                         if shown, let first = model.history.first { scroll.scrollTo(first.id, anchor: .leading) }
                     }.onChange(of: model.history.first) { first in
@@ -94,7 +97,7 @@ struct LauncherView: View {
                     }
                 }
             }
-        }.padding(.bottom, 16)
+        }.padding(.bottom, 8)
     }
 
     private var results: some View {
@@ -147,14 +150,11 @@ private struct HistoryCard: View {
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         if selected {
             let dark = scheme == .dark
-            let base = dark
-                ? [Color(red: 0.07, green: 0.37, blue: 0.60), Color(red: 0.17, green: 0.23, blue: 0.53), Color(red: 0.39, green: 0.17, blue: 0.57)]
-                : [Color(red: 0.72, green: 0.95, blue: 1), Color(red: 0.78, green: 0.86, blue: 1), Color(red: 0.92, green: 0.79, blue: 1)]
-            shape.fill(LinearGradient(colors: base, startPoint: .topLeading, endPoint: .bottomTrailing))
-                .overlay(shape.stroke(LinearGradient(colors: [.cyan, .blue, .purple, .pink],
-                    startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2))
-                .shadow(color: Color.cyan.opacity(dark ? 0.55 : 0.32), radius: 4, x: -2, y: -1)
-                .shadow(color: Color.purple.opacity(dark ? 0.65 : 0.35), radius: 4, x: 2, y: 1)
+            let base = dark ? Color(red: 0.20, green: 0.26, blue: 0.35)
+                            : Color(red: 0.88, green: 0.93, blue: 1)
+            shape.fill(base)
+                .overlay(shape.stroke(Color.blue.opacity(0.85), lineWidth: 1.4))
+                .shadow(color: Color.blue.opacity(dark ? 0.28 : 0.18), radius: 3)
         } else {
             shape.fill(scheme == .dark ? Color.white.opacity(0.08) : Color.white)
                 .overlay(shape.stroke(over ? Color.accentColor : Color.secondary.opacity(0.2), lineWidth: 1.2))

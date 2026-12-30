@@ -35,9 +35,9 @@ final class LauncherSurface: NSView {
         spectrum.type = .conic
         spectrum.startPoint = CGPoint(x: 0.5, y: 0.5)
         spectrum.endPoint = CGPoint(x: 1, y: 0.5)
-        let stops: [Int] = [0x4160FF, 0x008CFF, 0x00EDFF, 0xEDFFFF, 0x00F2FF, 0x2874FF,
-                            0x7842FF, 0xBD46FF, 0xFF48CE, 0xFFF0FD, 0xFF59E0, 0x9648FF, 0x4160FF]
-        spectrum.locations = [0, 0.058, 0.115, 0.132, 0.15, 0.29, 0.46, 0.56, 0.615, 0.632, 0.65, 0.80, 1]
+        let stops: [Int] = [0x4160FF, 0x008CFF, 0x00EFFF, 0x2874FF,
+                            0x7842FF, 0xBD46FF, 0xFF50D6, 0x9648FF, 0x4160FF]
+        spectrum.locations = [0, 0.058, 0.132, 0.29, 0.46, 0.56, 0.632, 0.80, 1]
         spectrum.colors = stops.map { rgb -> CGColor in
             let r = CGFloat(rgb >> 16) / 255
             let g = CGFloat((rgb >> 8) & 255) / 255

@@ -326,10 +326,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         if settings == enabled { settings = !enabled }
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         guard let visible = screen?.visibleFrame else { return }
-        presented = true
-        let p = preparedPanel(in: visible)
-        p.delegate = self
-        (p.contentView as? LauncherSurface)?.setActive(true)
+        let p = prepareForPresentation(in: visible)
         p.makeKeyAndOrderFront(nil)
         if enabled { p.focusSearch() }
         if enabled { scanIfNeeded() }
@@ -339,6 +336,14 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
             poll()
             if preferences.bool(forKey: "launcher.historyUsed") { reload() }
         }
+    }
+
+    func prepareForPresentation(in visible: CGRect) -> LauncherPanel {
+        presented = true
+        let p = preparedPanel(in: visible)
+        p.delegate = self
+        (p.contentView as? LauncherSurface)?.setActive(true)
+        return p
     }
 
     func preparedPanel(in visible: CGRect) -> LauncherPanel {
@@ -381,6 +386,14 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func hide() {
+        endPresentation()
+        if !enabled || suspended {
+            panel?.contentView = nil
+            panel = nil
+        }
+    }
+
+    func endPresentation() {
         if presented { presented = false }
         session += 1
         cancelRecordingKey()
@@ -393,10 +406,6 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         if !committedQuery.isEmpty { committedQuery = "" }
         if !query.isEmpty { query = "" }
         if settings { settings = false }
-        if !enabled || suspended {
-            panel?.contentView = nil
-            panel = nil
-        }
     }
 
     func windowDidResignKey(_ notification: Notification) {
