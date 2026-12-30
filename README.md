@@ -109,3 +109,7 @@ See [REQUIREMENTS.md](REQUIREMENTS.md) for product requirements, [ARCHITECTURE.m
 本项目基于 [MIT License](LICENSE) 开源。使用、修改或再分发时请保留版权与许可证声明。
 
 This project is open source under the [MIT License](LICENSE). Please retain the copyright and license notice when using, modifying, or redistributing the software.
+
+## 本地打包与发布
+
+运行 `./build-app.sh` 保留当前版本和构建号。仅在准备发布新版本时运行 `./build-app.sh --release`，默认补丁号和构建号各加一。需要指定更高版本时可配合 `RELEASE_VERSION`。打包不会自动上传。

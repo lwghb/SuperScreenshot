@@ -651,7 +651,7 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
     private var activeBrushColor: NSColor = .systemRed
     private var activeMosaicPoints: [CGPoint]?
     private var lastMosaicSampleTime: TimeInterval = 0
-    private lazy var mosaicImage: CGImage? = makeMosaicImage()
+    private var mosaicImage: CGImage?
 
     init(frame: CGRect, image: CGImage, imagePadding: CGFloat = 20) {
         self.image = image
@@ -721,7 +721,7 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
             }
         }
         image = newImage
-        mosaicImage = makeMosaicImage()
+        mosaicImage = nil
         needsDisplay = true
     }
 
@@ -1401,7 +1401,9 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
     }
 
     private func drawMosaic(points: [CGPoint], brushWidth: CGFloat, in context: CGContext) {
-        guard let mosaicImage, let first = points.first else { return }
+        guard let first = points.first else { return }
+        if mosaicImage == nil { mosaicImage = makeMosaicImage() }
+        guard let mosaicImage else { return }
         context.saveGState()
         context.beginPath()
         context.move(to: first)

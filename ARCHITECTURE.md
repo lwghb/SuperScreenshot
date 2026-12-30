@@ -85,6 +85,7 @@
 
 - `ImageStitcher.slices` 将每次位移累积为文档中的视口顶部坐标，维护已覆盖的顶部/底部边界；只从新视口裁出边界以外的像素，范围内回滚仅更新位置。最终导出与预览共用这条路径，`LongCaptureEngine` 仍保留完整已接受帧作为下一次匹配基准。`ImageStitcherTests` 用实际位移检测及像素级对比覆盖往返、反复回看、上下两端扩展。
 
+- `SelectionView.setLockedSelection` 跳过未变化的屏幕并刷新新旧选区。截图编辑器的 `replaceImage` 清空马赛克缓存，`drawMosaic` 按需重建并复用。
 - `ScreenshotToolbarPlacement` 统一处理截图工具条初次显示与选区调整的定位：扣除完成按钮右侧 8 pt 留白，将按钮右边缘对齐选区；保持原先的下方优先、上方回退与可见区域限制。对应测试覆盖宽/窄选区及多屏边缘。
 
 ## 5. 本地持久化
@@ -121,6 +122,7 @@
 - `Tests/ImageStitcherTests.swift` 当前覆盖显示器坐标、Retina 像素对齐和长截图拼接关键场景。
 - 修改 `ScreenCapture`、`ImageStitcher` 或 `LongCaptureEngine` 时，先添加问题复现测试，再运行 `swift test`。
 - 标注、AppKit 窗口交互和录屏导出目前主要依靠手工验证；涉及这些模块时至少走通截图完成、长截图、无声录屏、有声录屏、裁剪与导出路径。
+- `build-app.sh` 默认沿用 Info.plist 版本。仅 `--release` 在应用副本中递增版本，验签、检查双架构并压缩成功后回写项目。普通打包遇到 appcast 中已发布的同名版本时使用 `-Local-Universal.zip`。
 - 每轮修改完成后运行 `./build-app.sh`，确认：
   - `outputs/SuperScreenshot.app` 存在；
   - `outputs/SuperScreenshot-v<版本>-Universal.zip` 存在；

@@ -211,7 +211,7 @@ private final class SelectionView: NSView {
     private let backgroundImage: NSImage?
     private var pointerLocation: CGPoint?
     private var pointerColor: NSColor?
-    var isLocked = false { didSet { needsDisplay = true } }
+    var isLocked = false { didSet { if oldValue != isLocked { needsDisplay = true } } }
 
     init(frame frameRect: NSRect, windowFrames: [CGRect], colorSampler: ScreenColorSampler?, backgroundSnapshot: CGImage?) {
         self.windowFrames = windowFrames
@@ -364,10 +364,14 @@ private final class SelectionView: NSView {
         if start == nil { updateHoveredWindow(at: point) }
     }
     func setLockedSelection(_ rect: CGRect?) {
-        selection = rect ?? .zero
+        let next = rect ?? .zero
+        let previous = selection.isEmpty ? hoveredWindow ?? .zero : selection
+        guard !isLocked || previous != next else { return }
+        selection = next
         hoveredWindow = nil
         isLocked = true
-        needsDisplay = true
+        if !previous.isEmpty { setNeedsDisplay(SelectionDamage.frame(for: previous)) }
+        if !next.isEmpty { setNeedsDisplay(SelectionDamage.frame(for: next)) }
     }
     override func draw(_ dirtyRect: NSRect) {
         if let backgroundImage {
