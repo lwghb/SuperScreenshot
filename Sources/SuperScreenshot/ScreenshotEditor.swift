@@ -647,10 +647,10 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
     private var activeTextEditingIndex: Int?
     private var suppressNextTextMouseDown = false
     private var activeBrushPoints: [CGPoint]?
+    private var activeBrushBounds = CGRect.null
     private var activeBrushWidth: CGFloat = 4
     private var activeBrushColor: NSColor = .systemRed
     private var activeMosaicPoints: [CGPoint]?
-    private var lastMosaicSampleTime: TimeInterval = 0
     private lazy var mosaicTile = Self.makeMosaicTile()
 
     init(frame: CGRect, image: CGImage, imagePadding: CGFloat = 20) {
@@ -739,6 +739,7 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
         let point = imagePoint(from: viewPoint)
         if mode == .brush {
             selectedIndex = nil
+            activeBrushBounds = CGRect.null
             activeBrushPoints = [point]
             activeBrushWidth = min(max(brushWidth, 1), 24) / max(imageToViewScale, 0.001)
             activeBrushColor = strokeColor
@@ -789,7 +790,6 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
         case .mosaic:
             activeMosaicPoints = [point]
             needsDisplay = true
-            lastMosaicSampleTime = ProcessInfo.processInfo.systemUptime
         }
     }
 
@@ -809,22 +809,39 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
             needsDisplay = true
             return
         }
-        if activeBrushPoints != nil {
-            if activeBrushPoints?.last != point { activeBrushPoints?.append(point) }
-            needsDisplay = true
-            return
+        if let damage = extendPreview(to: point) {
+            setNeedsDisplay(damage)
         }
-        if activeMosaicPoints != nil {
-            let now = ProcessInfo.processInfo.systemUptime
-            guard activeMosaicPoints?.last != point, now - lastMosaicSampleTime >= 0.05 else { return }
+    }
+
+    // Input is in image pixels. AppKit invalidation uses view points.
+    func extendPreview(to point: CGPoint) -> CGRect? {
+        if let previous = activeBrushPoints?.last {
+            guard previous != point else { return nil }
+            activeBrushPoints?.append(point)
+            // Clipping a round join changes Core Graphics antialiasing along the path.
+            // Keep the whole active stroke inside the clip, without repainting the canvas.
+            activeBrushBounds = activeBrushBounds.union(strokeBounds(previous, point, radius: activeBrushWidth / 2))
+            return activeBrushBounds
+        }
+        if let previous = activeMosaicPoints?.last {
+            // Preserve fast turns without sampling a stationary pointer repeatedly.
+            guard hypot(point.x - previous.x, point.y - previous.y) * imageToViewScale >= 0.5 else { return nil }
             activeMosaicPoints?.append(point)
-            lastMosaicSampleTime = now
-            needsDisplay = true
-            return
+            return strokeBounds(previous, point, radius: mosaicBrushWidth / 2)
         }
-        guard dragStart != nil else { return }
+        guard let start = dragStart, let previous = dragEnd, previous != point else { return nil }
         dragEnd = point
-        needsDisplay = true
+        // The arrowhead can extend 1.4 times the maximum shaft width on either side.
+        let radius: CGFloat = mode == .arrow ? 28 * 1.4 : shapeLineWidth / 2
+        return strokeBounds(start, previous, radius: radius)
+            .union(strokeBounds(start, point, radius: radius))
+    }
+
+    private func strokeBounds(_ a: CGPoint, _ b: CGPoint, radius: CGFloat) -> CGRect {
+        let padding = radius * imageToViewScale + 2
+        return normalizedRect(viewPoint(from: a), viewPoint(from: b))
+            .insetBy(dx: -padding, dy: -padding).integral
     }
 
     override func mouseUp(with event: NSEvent) {
@@ -1424,7 +1441,14 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
         if let mosaicTile {
             context.interpolationQuality = .none
             let side = CGFloat(mosaicTile.width) * 16
-            context.draw(mosaicTile, in: CGRect(x: 0, y: 0, width: side, height: side), byTiling: true)
+            // Anchor tiles to image coordinates even when AppKit clips a partial redraw.
+            let clip = context.boundingBoxOfClipPath
+            guard !clip.isEmpty, !clip.isInfinite else { return }
+            for y in stride(from: floor(clip.minY / side) * side, to: clip.maxY, by: side) {
+                for x in stride(from: floor(clip.minX / side) * side, to: clip.maxX, by: side) {
+                    context.draw(mosaicTile, in: CGRect(x: x, y: y, width: side, height: side))
+                }
+            }
         }
     }
 
@@ -1509,10 +1533,12 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
         context.restoreGState()
     }
 
+    private var shapeLineWidth: CGFloat { max(4, CGFloat(image.width) / 220) }
+
     private func drawShape(_ rect: CGRect, color: NSColor, ellipse: Bool, in context: CGContext) {
         context.saveGState()
         context.setStrokeColor(color.cgColor)
-        context.setLineWidth(max(4, CGFloat(image.width) / 220))
+        context.setLineWidth(shapeLineWidth)
         if ellipse {
             context.strokeEllipse(in: rect)
         } else {

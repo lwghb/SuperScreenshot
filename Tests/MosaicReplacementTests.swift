@@ -42,7 +42,7 @@ struct MosaicReplacementTests {
         #expect(first != second)
     }
 
-    @Test func opaqueMaskIsIndependentOfUnderlyingPixels() throws {
+    @Test func opaqueMaskIsIndependentOfUnderlyingPixels() async throws {
         let view = maskedCanvas()
         func pixels() throws -> [UInt8] {
             let image = try #require(view.renderedImage())
@@ -54,15 +54,18 @@ struct MosaicReplacementTests {
         let blue = try pixels()
         view.drawsBaseImage = false
         let overlay = try pixels()
-        var shades = Set<UInt8>()
-        var invalid = 0
-        for i in stride(from: 0, to: overlay.count, by: 4) {
-            if overlay[i+3] == 0 { continue }
-            if overlay[i+3] != 255 || red[i...i+3] != blue[i...i+3] || blue[i...i+3] != overlay[i...i+3] {
-                invalid += 1
+        let (invalid, shades) = await Task.detached {
+            var shades = Set<UInt8>()
+            var invalid = 0
+            for i in stride(from: 0, to: overlay.count, by: 4) {
+                if overlay[i+3] == 0 { continue }
+                if overlay[i+3] != 255 || red[i...i+3] != blue[i...i+3] || blue[i...i+3] != overlay[i...i+3] {
+                    invalid += 1
+                }
+                shades.insert(overlay[i])
             }
-            shades.insert(overlay[i])
-        }
+            return (invalid, shades)
+        }.value
         #expect(invalid == 0)
         #expect(shades.count > 8)
         #expect(overlay[3] == 0)
