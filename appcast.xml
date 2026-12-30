@@ -6,6 +6,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>SuperScreenshot</title>
         <item>
+            <title>2.0.107</title>
+            <pubDate>Wed, 30 Dec 2026 16:39:59 +0800</pubDate>
+            <link>https://github.com/lwghb/SuperScreenshot</link>
+            <sparkle:version>314</sparkle:version>
+            <sparkle:shortVersionString>2.0.107</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[修复了 macOS「登录时打开」列表中超强截图图标显示为彩色杂点的问题。新版补齐了普通屏幕和 Retina 屏幕所需的小尺寸图标，保留原有蓝色截图图案。
+]]></description>
+            <enclosure url="https://github.com/lwghb/SuperScreenshot/releases/download/v2.0.107/SuperScreenshot-v2.0.107-Universal.zip" length="3914509" type="application/octet-stream" sparkle:edSignature="kVkGwq4MYoqpO9rkAZWrzZ/OMUq3Z5t2yuGruQ33xRZQvE8U6aXtUbQAHbbn0UTadMZa1jsVyd1ge8y7Enw1AQ=="/>
+        </item>
+        <item>
             <title>2.0.106</title>
             <pubDate>Wed, 30 Dec 2026 16:31:55 +0800</pubDate>
             <link>https://github.com/lwghb/SuperScreenshot</link>
@@ -112,6 +123,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: lNp5IgUNeAbc3uRW5/6P5U66Osb+Nv1upitoQR4n95XcUWxcOei/Cg1J+fmnUjFhrCfJDk4Lm+EbxfEzkY9WCg==
-length: 9404
+edSignature: ++lBT1Ny2d9G0rQ/VvIQYYizrNNcghNHf97jNO7FU9asMCQffs3x/8FFgrCUxlZTVJrh5MxjJ8Cmxs6W6I2uAQ==
+length: 10382
 -->
