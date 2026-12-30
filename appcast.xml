@@ -6,6 +6,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>SuperScreenshot</title>
         <item>
+            <title>2.0.106</title>
+            <pubDate>Wed, 30 Dec 2026 16:31:55 +0800</pubDate>
+            <link>https://github.com/lwghb/SuperScreenshot</link>
+            <sparkle:version>313</sparkle:version>
+            <sparkle:shortVersionString>2.0.106</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[macOS 13 及以上版本新增「开机自动启动」，默认关闭。右击菜单栏图标勾选后，下次登录时超强截图会在后台运行。菜单会同步系统登录项状态，需要批准时可直接前往系统设置。
+]]></description>
+            <enclosure url="https://github.com/lwghb/SuperScreenshot/releases/download/v2.0.106/SuperScreenshot-v2.0.106-Universal.zip" length="3590325" type="application/octet-stream" sparkle:edSignature="thfh+Ullyn/kwtPwlXKtGf7saCBzjVItPIj9DmVVSkfU3G4KOgM0wt1fW+XZZdQrxPwBXpBI7pKPbwHB0jKLBg=="/>
+        </item>
+        <item>
             <title>2.0.105</title>
             <pubDate>Thu, 03 Dec 2026 11:19:45 +0800</pubDate>
             <link>https://github.com/lwghb/SuperScreenshot</link>
@@ -101,6 +112,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 3VUx1pMVrwRagya2nCMq5p9NokIIfkKAkNoTaoBAZ7FB8llG2cH9BItksiJM1TgFpQiKkXmZrenmrVoBhfhoDA==
-length: 8389
+edSignature: lNp5IgUNeAbc3uRW5/6P5U66Osb+Nv1upitoQR4n95XcUWxcOei/Cg1J+fmnUjFhrCfJDk4Lm+EbxfEzkY9WCg==
+length: 9404
 -->
