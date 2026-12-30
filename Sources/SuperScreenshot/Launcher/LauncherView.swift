@@ -8,7 +8,8 @@ struct LauncherView: View {
 
     var body: some View {
         Group {
-            if model.settings { LauncherSettings(model: model) }
+            if model.editingEngines { WebEngineSettings(model: model) }
+            else if model.settings { LauncherSettings(model: model) }
             else { home }
         }
         .buttonStyle(.plain)
@@ -25,7 +26,7 @@ struct LauncherView: View {
             HStack(spacing: 14) {
                 Image(systemName: "magnifyingglass").foregroundColor(.secondary).font(.system(size: 22))
                     .overlay(LauncherDragArea().padding(-10))
-                TextField(L("搜索应用…"), text: $model.committedQuery)
+                TextField(L("搜索应用 · bd 百度 · g Google · ds 提问"), text: $model.committedQuery)
                     .textFieldStyle(.plain).font(.system(size: 21)).focused($focused)
                 Button {
                     model.cancelPreview()
@@ -39,13 +40,23 @@ struct LauncherView: View {
                 .overlay(alignment: .bottom) { LauncherDragArea().frame(height: 16) }
             Divider()
             Group {
-                if model.searching { results }
+                if let command = model.command {
+                    Button { model.executeCommand(command) } label: {
+                        Label(command.title, systemImage: command.icon)
+                            .font(.system(size: 16, weight: .medium))
+                            .padding(.horizontal, 20).frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(height: 54).background(RoundedRectangle(cornerRadius: 11).fill(Color.accentColor.opacity(0.18)))
+                            .contentShape(Rectangle())
+                    }.padding(12).frame(maxHeight: .infinity, alignment: .top)
+                } else if model.searching { results }
                 else { clipboard }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
             HStack(spacing: 6) {
                 if let error = model.errorText {
                     Button { model.errorText = nil } label: { Label(error, systemImage: "xmark.circle") }.foregroundColor(.red)
+                } else if let command = model.command {
+                    Text(command.keywordHint)
                 } else if model.searching {
                     Text(LF("%ld 个结果", model.results.count))
                 } else {
@@ -56,11 +67,13 @@ struct LauncherView: View {
                 }
                 Spacer()
                 Group {
-                    Text(model.searching ? "↑" : "←").keyBadge()
-                    Text(model.searching ? "↓" : "→").keyBadge()
-                    Text(L("选择")).padding(.trailing, 10)
+                    if model.command == nil {
+                        Text(model.searching ? "↑" : "←").keyBadge()
+                        Text(model.searching ? "↓" : "→").keyBadge()
+                        Text(L("选择")).padding(.trailing, 10)
+                    }
                     Text("↵").keyBadge()
-                    Text(model.searching ? L("打开") : L("复制并收起"))
+                    Text(model.command?.action ?? (model.searching ? L("打开") : L("复制并收起")))
                 }
             }.font(.system(size: 12)).foregroundColor(.secondary).padding(.horizontal, 22).frame(height: 44)
         }
@@ -250,6 +263,31 @@ struct LauncherDragArea: NSViewRepresentable {
             panel.wheel.stop()
             panel.dragOrigin = panel.bodyFrame.origin
             panel.performDrag(with: event)
+        }
+    }
+}
+
+private extension QuickCommand {
+    var title: String {
+        switch self {
+        case .chat(let prompt): prompt.isEmpty ? L("打开 DeepSeek 问答") : L("发送给 DeepSeek")
+        case .web(let url): LF("在浏览器打开 %@", url.host ?? "")
+        }
+    }
+    var keywordHint: String {
+        switch self {
+        case .web: L("网页搜索")
+        case .chat: "DeepSeek"
+        }
+    }
+    var action: String {
+        if case .chat(let prompt) = self, !prompt.isEmpty { return L("发送") }
+        return L("打开")
+    }
+    var icon: String {
+        switch self {
+        case .chat: "bubble.left.and.bubble.right"
+        case .web: "globe"
         }
     }
 }

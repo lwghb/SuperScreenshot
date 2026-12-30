@@ -31,6 +31,29 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     private var suspended = false
     @Published private(set) var listening = false
     @Published var settings = false
+    @Published var editingEngines = false
+    @Published private(set) var engines: [WebEngine] = []
+    var askDeepSeek: ((String) -> Void)?
+    var openWeb: (URL) -> Bool = { NSWorkspace.shared.open($0) }
+    var command: QuickCommand? { QuickCommand.parse(query, engines: engines) }
+
+    func saveEngines(_ list: [WebEngine]) {
+        guard let data = try? JSONEncoder().encode(list) else { return }
+        preferences.set(data, forKey: "launcher.engines")
+        engines = list
+        selection = 0
+        refreshResults()
+    }
+
+    func executeCommand(_ command: QuickCommand) {
+        switch command {
+        case .web(let url):
+            if openWeb(url) { hide() } else { errorText = L("无法打开网页") }
+        case .chat(let question):
+            hide()
+            askDeepSeek?(question)
+        }
+    }
     @Published var errorText: String?
     var canShow: () -> Bool = { true }
     private let preferences: UserDefaults
@@ -59,6 +82,10 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         self.preferences = preferences
         self.board = board
         self.archive = archive
+        if let data = preferences.data(forKey: "launcher.engines"),
+           let saved = try? JSONDecoder().decode([WebEngine].self, from: data) {
+            engines = saved.filter { $0.valid(among: []) }
+        }
         super.init()
     }
 
@@ -279,7 +306,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     private func refreshResults(preserveSelection: Bool = false) {
         let previous = preserveSelection && selection > 0 && results.indices.contains(selection)
             ? results[selection].url : nil
-        results = searching ? AppCatalog.matches(query, in: apps) : []
+        results = searching && command == nil ? AppCatalog.matches(query, in: apps) : []
         if preserveSelection {
             selection = previous.flatMap { url in results.firstIndex { $0.url == url } } ?? 0
         }
@@ -423,6 +450,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         panel?.endEditing(for: nil)
         if !committedQuery.isEmpty { committedQuery = "" }
         if !query.isEmpty { query = "" }
+        if editingEngines { editingEngines = false }
         if settings { settings = false }
     }
 
@@ -449,10 +477,15 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
             return true
         }
         if event.keyCode == 53 {
+            if editingEngines { editingEngines = false; return true }
             if settings && enabled { returnToSearch() } else { hide() }
             return true
         }
         guard !settings, event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty else { return false }
+        if (event.keyCode == 36 || event.keyCode == 76), let command {
+            if !event.isARepeat { executeCommand(command) }
+            return true
+        }
         let count = searching ? results.count : history.count
         guard count > 0 else { return false }
         switch event.keyCode {
@@ -575,9 +608,14 @@ final class LauncherPanel: NSPanel {
         // the field editor or write the provisional string into its binding.
         DispatchQueue.main.async { [weak self] in
             guard let self, let editor = firstResponder as? NSTextView,
-                  let launcher, launcher.query != editor.string else { return }
+                  let launcher, !launcher.settings, launcher.query != editor.string else { return }
             launcher.query = editor.string
         }
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if launcher?.recordingKey != true, handleTextShortcut(event) { return true }
+        return super.performKeyEquivalent(with: event)
     }
 
     override var canBecomeKey: Bool { true }
@@ -613,5 +651,21 @@ enum PreviewPlacement {
         let w = floor(natural.width * ratio) + 16, h = floor(natural.height * ratio) + 16
         let x = min(max(panel.midX - w/2, area.minX), area.maxX - w)
         return CGRect(x: floor(x), y: below >= above ? panel.minY - h - 10 : panel.maxY + 10, width: w, height: h)
+    }
+}
+
+// Accessory applications may not have an Edit menu to route standard shortcuts.
+extension NSWindow {
+    func handleTextShortcut(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
+              let editor = firstResponder as? NSTextView else { return false }
+        switch event.charactersIgnoringModifiers?.lowercased() {
+        case "v" where editor.isEditable: editor.paste(nil)
+        case "x" where editor.isEditable: editor.cut(nil)
+        case "c": editor.copy(nil)
+        case "a": editor.selectAll(nil)
+        default: return false
+        }
+        return true
     }
 }

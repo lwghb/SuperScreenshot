@@ -167,3 +167,8 @@
 - LauncherSurface 在 NSHostingView 之外留 40 点绘制空间，以固定圆角遮罩和旋转的 CAGradientLayer 实现流光，显示、隐藏与减少动态效果控制动画。LauncherPanel.bodyFrame 供截图吸附和预览定位使用。HistoryCard.cardBackground 绘制低饱和选中底色与淡蓝光晕。首尾留白位于卡片的滚动定位范围内，避免 scrollTo 切掉留白。HistoryWheelTests 验证尺寸、命中区域和动画开关。
 - LauncherDragArea 将指定标题区域的鼠标按下交给 NSWindow.performDrag。QuickLauncher.endPresentation 通过 rememberDrag 按屏幕可用区域在内存保留主体原点，preparedPanel 恢复后外扩光晕。LauncherInputTests 检查区域命中、多屏定位和边界。AppDelegate.menuWillOpen 读取 launcher.enabled 更新菜单项状态，StatusMenuTests 覆盖启用与关闭。
 - LauncherView.results 的 ForEach 和 ScrollViewReader 统一使用应用 URL 标识，序号仅表示当前选中位置。LauncherInputTests.narrowingSearchReplacesRenderedFirstRow 比较逐字过滤与直接搜索时首行渲染结果，避免旧行复用。
+
+## 快捷命令
+
+- QuickCommand 和 WebEngine 解析明确的命令前缀、校验 HTTPS 模板并编码查询。QuickLauncher 通过 launcher.engines 持久化模板，LauncherSettings 中 WebEngineSettings 管理。LauncherView 的点击与 QuickLauncher.handleKey 的回车统一调用 executeCommand。未命中命令仍走应用索引。
+- AppDelegate 持有 DeepSeekWindow，独立窗口 ChatSession 在内存维护本轮上下文，取消或重试时检查轮次 ID。DeepSeekChat 使用翻译模块的官方预设、按端点隔离的 ScreenshotTranslationKeyStore 和拒绝重定向的会话代理。临时 URLSession 以 SSE 读取，ChatStream 校验结束标记，约每 50 毫秒合并显示内容。QuickCommandTests 使用模拟回调验证请求边界、取消、追问和浏览器跳转。

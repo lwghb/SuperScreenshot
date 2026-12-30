@@ -30,6 +30,12 @@ struct LauncherSettings: View {
                             .font(.system(size: 12)).lineLimit(2)
                     }
                 }
+                Button {
+                    model.cancelRecordingKey()
+                    model.editingEngines = true
+                } label: {
+                    Label(L("网页搜索"), systemImage: "globe").font(.system(size: 13)).foregroundColor(.blue)
+                }
                 Button { model.hide() } label: {
                     Text(L("完成")).font(.system(size: 13, weight: .medium)).foregroundColor(.white)
                         .padding(.horizontal, 16).frame(height: 28)
@@ -113,5 +119,55 @@ private struct LauncherSwitch: ToggleStyle {
         .accessibilityRepresentation {
             Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
         }
+    }
+}
+
+struct WebEngineSettings: View {
+    @ObservedObject var model: QuickLauncher
+    @State private var keyword = ""
+    @State private var template = ""
+    @State private var invalid = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Button { model.editingEngines = false } label: { Image(systemName: "chevron.backward").padding(6) }
+                Text(L("网页搜索")).font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(LauncherDragArea())
+                Text("ds · DeepSeek").foregroundColor(.secondary)
+            }
+            ScrollView {
+                VStack(spacing: 8) {
+                    ForEach(WebEngine.builtins + model.engines) { engine in
+                        HStack {
+                            Text(engine.keyword).bold().frame(width: 80, alignment: .leading)
+                            Text(engine.template).lineLimit(1).foregroundColor(.secondary)
+                            Spacer()
+                            if !WebEngine.builtins.contains(engine) {
+                                Button(L("删除")) { model.saveEngines(model.engines.filter { $0 != engine }) }
+                                    .foregroundColor(.red)
+                            }
+                        }.padding(9).background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.09)))
+                    }
+                }
+            }
+            HStack {
+                TextField(L("关键词"), text: $keyword).frame(width: 96)
+                TextField("https://example.com/search?q={query}", text: $template).onSubmit(add)
+                Button(L("添加"), action: add).foregroundColor(.blue)
+            }.textFieldStyle(.roundedBorder)
+            Text(invalid ? L("关键词重复或格式错误，请检查网址") : L("用 {query} 表示搜索内容，仅支持 HTTPS"))
+                .font(.caption).foregroundColor(invalid ? .red : .secondary)
+        }.padding(22)
+    }
+
+    private func add() {
+        let engine = WebEngine(keyword: keyword.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+                               template: template.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard engine.valid(among: model.engines) else { invalid = true; return }
+        model.saveEngines(model.engines + [engine])
+        keyword = ""
+        template = ""
+        invalid = false
     }
 }

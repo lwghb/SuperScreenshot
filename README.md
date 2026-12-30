@@ -44,6 +44,12 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 
 剪贴板历史独立开启，默认关闭。在历史列表上滚动鼠标滚轮可平滑横向浏览，悬停图片预览原图，点击复制。满一分钟后不再显示秒。仅在本机保存最近 60 条，最长 7 天，合计不超过 100 MiB。暂停保留已有记录。历史未单独加密，未标记的敏感内容也可能被记录，复制前可暂停。
 
+#### 网页搜索与问答
+
+在快捷框输入命令，按回车执行。输入 `bd 天气` 或 `g SwiftUI` 用默认浏览器搜索，单独输入 `bd` 打开百度首页。齿轮 → 网页搜索可设置自定义指令，例如关键词 `wk` 和网址 `https://zh.wikipedia.org/w/index.php?search={query}`。
+
+输入 `ds` 打开或返回 DeepSeek 问答框。输入 `ds 如何整理笔记` 将替换现有对话并发送问题。请在问答框内继续追问。先在翻译设置中配置 DeepSeek 官方 API Key。只在主动发送后提交问题与本轮对话上下文，关闭问答框会清空对话。
+
 ### 系统要求
 
 - macOS 12.0 或更高版本
@@ -91,6 +97,10 @@ Right-click the menu bar icon to open **Translation Settings**. Choose English t
 Enable Quick Launcher from the menu bar. A checkmark indicates it is enabled. Drag the magnifying glass, space above or below the search field, or the settings title to move the panel. Its position is remembered per display for the current session. Double-tap ⌘ (requires Input Monitoring) or set a custom shortcut. Search by name, pinyin or initials and press Return to launch. English queries also work during Chinese input composition. The screenshot shortcut captures the visible panel and hover preview, so check for private clipboard content before sharing. Use the gear for settings. Appearance follows macOS. Reduce Motion freezes the animated border. A subtle blue tint and glow mark the selected history card.
 
 Clipboard history is separately opt-in. Use the mouse wheel over history to scroll horizontally. Hover over images to preview and click to copy. Seconds are hidden after the first minute. Up to 60 items are stored locally for up to 7 days (100 MiB total). Pausing keeps existing entries. History has no additional encryption and may include unmarked sensitive data.
+
+#### Web search and chat
+
+Press Return after `bd weather` or `g SwiftUI` to search in the default browser. Use the gear → Web search to add a keyword and an HTTPS URL containing `{query}`. Type `ds` to open or resume DeepSeek chat. A command such as `ds Explain SwiftUI` replaces the current chat and sends the question. Ask follow-ups in the chat window. Set your DeepSeek API key in Translation Settings. Only submitted text and completed turns from this session are sent. Closing the chat clears it.
 
 ### Requirements
 
