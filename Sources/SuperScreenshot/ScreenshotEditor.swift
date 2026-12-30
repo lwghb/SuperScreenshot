@@ -651,7 +651,7 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
     private var activeBrushColor: NSColor = .systemRed
     private var activeMosaicPoints: [CGPoint]?
     private var lastMosaicSampleTime: TimeInterval = 0
-    private var mosaicImage: CGImage?
+    private lazy var mosaicTile = Self.makeMosaicTile()
 
     init(frame: CGRect, image: CGImage, imagePadding: CGFloat = 20) {
         self.image = image
@@ -721,7 +721,6 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
             }
         }
         image = newImage
-        mosaicImage = nil
         needsDisplay = true
     }
 
@@ -789,6 +788,7 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
             dragEnd = point
         case .mosaic:
             activeMosaicPoints = [point]
+            needsDisplay = true
             lastMosaicSampleTime = ProcessInfo.processInfo.systemUptime
         }
     }
@@ -816,7 +816,7 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
         }
         if activeMosaicPoints != nil {
             let now = ProcessInfo.processInfo.systemUptime
-            guard now - lastMosaicSampleTime >= 0.05 else { return }
+            guard activeMosaicPoints?.last != point, now - lastMosaicSampleTime >= 0.05 else { return }
             activeMosaicPoints?.append(point)
             lastMosaicSampleTime = now
             needsDisplay = true
@@ -1382,29 +1382,30 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
         return false
     }
 
-    private func makeMosaicImage() -> CGImage? {
-        let blockSize = 16
-        let width = max(1, image.width / blockSize)
-        let height = max(1, image.height / blockSize)
-        guard let context = CGContext(
-            data: nil,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: 0,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else { return nil }
-        context.interpolationQuality = .low
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        return context.makeImage()
+    // A single opaque texture per canvas keeps preview and export identical.
+    // This generator deliberately has no access to the screenshot or video.
+    private static func makeMosaicTile() -> CGImage? {
+        let side = 128
+        guard let bitmap = CGContext(data: nil, width: side, height: side,
+                                     bitsPerComponent: 8, bytesPerRow: side,
+                                     space: CGColorSpaceCreateDeviceGray(),
+                                     bitmapInfo: CGImageAlphaInfo.none.rawValue),
+              let data = bitmap.data else { return nil }
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        arc4random_buf(bytes, side * side)
+        for i in 0..<(side * side) {
+            bytes[i] = 56 + (bytes[i] >> 1)
+        }
+        return bitmap.makeImage()
     }
 
     private func drawMosaic(points: [CGPoint], brushWidth: CGFloat, in context: CGContext) {
         guard let first = points.first else { return }
-        if mosaicImage == nil { mosaicImage = makeMosaicImage() }
-        guard let mosaicImage else { return }
         context.saveGState()
+        defer { context.restoreGState() }
+        context.setShouldAntialias(false)
+        context.setAlpha(1)
+        context.setBlendMode(.copy)
         context.beginPath()
         context.move(to: first)
         if points.count == 1 {
@@ -1417,9 +1418,14 @@ final class ScreenshotEditorView: NSView, NSTextViewDelegate {
         context.setLineJoin(.round)
         context.replacePathWithStrokedPath()
         context.clip()
-        context.interpolationQuality = .none
-        context.draw(mosaicImage, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-        context.restoreGState()
+        // Cover the stroke even if the texture could not be allocated.
+        context.setFillColor(gray: 0.45, alpha: 1)
+        context.fill(context.boundingBoxOfClipPath)
+        if let mosaicTile {
+            context.interpolationQuality = .none
+            let side = CGFloat(mosaicTile.width) * 16
+            context.draw(mosaicTile, in: CGRect(x: 0, y: 0, width: side, height: side), byTiling: true)
+        }
     }
 
     private func draw(_ annotation: ScreenshotAnnotation, in context: CGContext) {

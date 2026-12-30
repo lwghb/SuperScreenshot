@@ -87,7 +87,6 @@ final class RecordingEditorController: NSObject, NSWindowDelegate {
         toolbar.onMode = { [weak self] mode in
             self?.annotationOverlayView?.mode = mode
             self?.colorTarget = mode == .text ? .textBackground : .stroke
-            if mode == .mosaic { self?.refreshMosaicSource() }
             self?.updateTextControls()
         }
         toolbar.onColorTarget = { [weak self] target in
@@ -283,19 +282,6 @@ final class RecordingEditorController: NSObject, NSWindowDelegate {
         return shouldDelete
     }
 
-    private func refreshMosaicSource() {
-        let time = player.currentTime()
-        let asset = self.asset
-        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let generator = AVAssetImageGenerator(asset: asset)
-            generator.appliesPreferredTrackTransform = true
-            guard let image = try? generator.copyCGImage(at: time, actualTime: nil) else { return }
-            DispatchQueue.main.async {
-                self?.annotationOverlayView?.setMosaicSource(image)
-            }
-        }
-    }
-
     @objc private func save() {
         let dialog = NSSavePanel()
         dialog.allowedFileTypes = ["mp4"]
@@ -364,7 +350,13 @@ final class RecordingEditorController: NSObject, NSWindowDelegate {
         exporter.outputURL = target
         exporter.outputFileType = .mp4
         exporter.timeRange = timeRange
-        exporter.videoComposition = makeAnnotationVideoComposition(for: exportAsset)
+        if let composition = makeAnnotationVideoComposition(for: exportAsset) {
+            exporter.videoComposition = composition
+        } else if annotationOverlayView?.hasAnnotations == true {
+            completion(.failure(NSError(domain: "SuperScreenshot.Recording", code: 21,
+                userInfo: [NSLocalizedDescriptionKey: L("无法合成标注，已停止导出。")])))
+            return
+        }
         beginExportProgress()
         exportProgressTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self, weak exporter] _ in
             guard let self, let exporter else { return }
@@ -457,7 +449,6 @@ final class RecordingEditorController: NSObject, NSWindowDelegate {
         let mode = AnnotationToolPreference().mode
         annotationOverlayView?.mode = mode
         colorTarget = mode == .text ? .textBackground : .stroke
-        if mode == .mosaic { refreshMosaicSource() }
         updateTextControls()
     }
 
@@ -510,7 +501,7 @@ final class RecordingEditorController: NSObject, NSWindowDelegate {
 }
 
 // Recording annotations deliberately use the screenshot editor canvas itself.
-// It keeps text input, shape resizing, mosaic sampling and rendering identical
+// It keeps text input, shape resizing, mosaic masking and rendering identical
 // across still images and video previews.
 @MainActor
 private final class RecordingAnnotationOverlayView: NSView {
@@ -546,7 +537,6 @@ private final class RecordingAnnotationOverlayView: NSView {
     func undo() { canvas.undo(); onAnnotationsChanged?() }
     func deleteSelectedAnnotation() { canvas.deleteSelectedAnnotation(); onAnnotationsChanged?() }
     func renderedOverlay() -> CGImage? { canvas.renderedImage() }
-    func setMosaicSource(_ image: CGImage) { canvas.replaceImage(image, annotationOffset: .zero) }
 
     private static func transparentImage(size: CGSize) -> CGImage {
         let width = max(1, Int(size.width.rounded()))

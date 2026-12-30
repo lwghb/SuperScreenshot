@@ -141,3 +141,4 @@
 "开机自动启动" = "Launch at Login";
 "开机自动启动（需批准）" = "Launch at Login (Approval Required)";
 "无法更改开机自动启动设置" = "Couldn’t change the launch at login setting";
+"无法合成标注，已停止导出。" = "Could not render annotations. Export stopped.";

@@ -15,7 +15,8 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 - 区域截图与窗口自动识别
 - 多显示器与 Retina 高分辨率支持
 - 箭头、文字、矩形、椭圆及自由画笔（支持颜色和粗细调节）
-- 马赛克与自定义颜色
+- 马赛克直接用随机灰阶方块遮挡内容。请完整涂满敏感区域并留出边距，录屏中还要检查内容移动后的范围。遮挡仅作用于标注成品，翻译仍读取原图。
+- 标注颜色可自定义
 - 标注工具列表支持悬停高亮，点击右侧图钉会立即选中该工具，并设为下次标注的默认工具。
 - 长截图，支持手动和自动滚动，并减少纯色侧边留白上的固定工具栏重复。
 - 一键区域录屏，齿轮中预设并保存 30/60/120 FPS、视频码率和系统声音
@@ -63,7 +64,8 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 - Region capture and automatic window detection
 - Multi-display and Retina support
 - Arrow, text, rectangle, ellipse, and freehand annotations with adjustable brush color and width
-- Mosaic tool and custom colors
+- Mosaic uses opaque random gray blocks. Cover the entire sensitive area with a margin and check moving content in recordings. Masking applies to the annotated output only. Translation still reads the source image.
+- Custom annotation colors
 - Scrolling capture
 - One-click region recording with saved FPS (30/60/120), bitrate, and system-audio settings
 - Optional system-audio capture without microphone input

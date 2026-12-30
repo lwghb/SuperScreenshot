@@ -141,3 +141,4 @@
 "开机自动启动" = "Beim Anmelden öffnen";
 "开机自动启动（需批准）" = "Beim Anmelden öffnen (Genehmigung erforderlich)";
 "无法更改开机自动启动设置" = "Die Einstellung für den automatischen Start konnte nicht geändert werden";
+"无法合成标注，已停止导出。" = "Anmerkungen konnten nicht gerendert werden. Export gestoppt.";

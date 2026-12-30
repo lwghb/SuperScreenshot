@@ -85,7 +85,8 @@
 
 - `ImageStitcher.slices` 将每次位移累积为文档中的视口顶部坐标，维护已覆盖的顶部/底部边界；只从新视口裁出边界以外的像素，范围内回滚仅更新位置。最终导出与预览共用这条路径，`LongCaptureEngine` 仍保留完整已接受帧作为下一次匹配基准。`ImageStitcherTests` 用实际位移检测及像素级对比覆盖往返、反复回看、上下两端扩展。
 
-- `SelectionView.setLockedSelection` 跳过未变化的屏幕并刷新新旧选区。截图编辑器的 `replaceImage` 清空马赛克缓存，`drawMosaic` 按需重建并复用。
+- `SelectionView.setLockedSelection` 跳过未变化的屏幕并刷新新旧选区。冻结底图只绘一次，偶奇填充仅压暗高亮区域之外的背景。
+- `ScreenshotEditorView.makeMosaicTile` 为每个画布按需生成一张独立的 128 × 128 灰度随机纹理。`drawMosaic` 禁用抗锯齿，在笔划内用不透明灰色打底，再按 16 像素方块平铺。录屏复用透明标注层，无需提取视频帧。合成失败时 `RecordingEditorController.export` 中止导出。
 - `ScreenshotToolbarPlacement` 统一处理截图工具条初次显示与选区调整的定位：扣除完成按钮右侧 8 pt 留白，将按钮右边缘对齐选区；保持原先的下方优先、上方回退与可见区域限制。对应测试覆盖宽/窄选区及多屏边缘。
 
 ## 5. 本地持久化

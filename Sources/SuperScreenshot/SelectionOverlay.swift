@@ -377,8 +377,17 @@ private final class SelectionView: NSView {
         if let backgroundImage {
             backgroundImage.draw(in: bounds, from: .zero, operation: .copy, fraction: 1)
         }
-        NSColor.black.withAlphaComponent(0.55).setFill(); bounds.fill()
         let highlighted = selection.isEmpty ? hoveredWindow : selection
+        NSColor.black.withAlphaComponent(0.55).setFill()
+        if let highlighted, !highlighted.isEmpty {
+            // Dim only the outside. The frozen pixels inside were already drawn above.
+            let shade = NSBezierPath(rect: bounds)
+            shade.append(NSBezierPath(rect: highlighted))
+            shade.windingRule = .evenOdd
+            shade.fill()
+        } else {
+            bounds.fill()
+        }
         guard let highlighted, !highlighted.isEmpty else {
             guard !isLocked else { return }
             let text = L("单击窗口或拖动框选截图区域 · Esc 取消")
@@ -391,25 +400,12 @@ private final class SelectionView: NSView {
             drawColorReadout()
             return
         }
-        NSGraphicsContext.current?.saveGraphicsState()
-        NSBezierPath(rect: highlighted).addClip()
-        if let backgroundImage {
-            // Restore the captured pixels inside the selection instead of
-            // punching through to the live desktop underneath the overlay.
-            // This keeps the screenshot frozen until a live capture mode takes over.
-            backgroundImage.draw(
-                in: bounds,
-                from: .zero,
-                operation: .copy,
-                fraction: 1
-            )
-        } else {
+        if backgroundImage == nil {
             // Keep a minimally non-transparent hit surface. Fully transparent
             // pixels in a borderless window allow clicks to pass through.
             NSColor.black.withAlphaComponent(0.002).setFill()
             highlighted.fill(using: .copy)
         }
-        NSGraphicsContext.current?.restoreGraphicsState()
         NSColor.systemBlue.setStroke(); let border = NSBezierPath(rect: highlighted); border.lineWidth = 2; border.stroke()
         let size = "\(Int(highlighted.width)) × \(Int(highlighted.height))"
         size.draw(at: CGPoint(x: highlighted.minX, y: highlighted.maxY+6), withAttributes: [.foregroundColor: NSColor.white, .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)])
