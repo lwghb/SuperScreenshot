@@ -60,7 +60,17 @@ struct HistoryWheelTests {
         #expect(panel === model.preparedPanel(in: screen))
         try await Task.sleep(nanoseconds: 100_000_000)
         panel.contentView?.layoutSubtreeIfNeeded()
-        let point = CGPoint(x: 135, y: 110)
+        #expect(panel.bodyFrame.size == CGSize(width: 704, height: 300))
+        #expect(QuickLauncher.snapshotCandidates([panel]).first?.frame == panel.bodyFrame)
+        let surface = try #require(panel.contentView as? LauncherSurface)
+        let layers = (surface.layer?.sublayers ?? []).flatMap { $0.sublayers ?? [] }
+        let spectrum = try #require(layers.first { $0 is CAGradientLayer })
+        #expect(spectrum.animation(forKey: "flow") == nil)
+        surface.setActive(true)
+        #expect((spectrum.animation(forKey: "flow") != nil) == !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        surface.setActive(false)
+        #expect(spectrum.animation(forKey: "flow") == nil)
+        let point = CGPoint(x: 135 + LauncherSurface.inset, y: 110 + LauncherSurface.inset)
         let hit = try #require(panel.contentView?.hitTest(point))
 
         let view = try #require((hit as? NSScrollView) ?? hit.enclosingScrollView)

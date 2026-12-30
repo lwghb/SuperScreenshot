@@ -143,6 +143,24 @@ private struct HistoryCard: View {
     @State private var thumbnail: CGImage?
     @State private var over = false
     @Environment(\.colorScheme) private var scheme
+    @ViewBuilder private var cardBackground: some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        if selected {
+            let dark = scheme == .dark
+            let base = dark
+                ? [Color(red: 0.07, green: 0.37, blue: 0.60), Color(red: 0.17, green: 0.23, blue: 0.53), Color(red: 0.39, green: 0.17, blue: 0.57)]
+                : [Color(red: 0.72, green: 0.95, blue: 1), Color(red: 0.78, green: 0.86, blue: 1), Color(red: 0.92, green: 0.79, blue: 1)]
+            shape.fill(LinearGradient(colors: base, startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(shape.stroke(LinearGradient(colors: [.cyan, .blue, .purple, .pink],
+                    startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2))
+                .shadow(color: Color.cyan.opacity(dark ? 0.55 : 0.32), radius: 4, x: -2, y: -1)
+                .shadow(color: Color.purple.opacity(dark ? 0.65 : 0.35), radius: 4, x: 2, y: 1)
+        } else {
+            shape.fill(scheme == .dark ? Color.white.opacity(0.08) : Color.white)
+                .overlay(shape.stroke(over ? Color.accentColor : Color.secondary.opacity(0.2), lineWidth: 1.2))
+        }
+    }
+
     var body: some View {
         Button { model.restore(item) } label: {
             VStack(alignment: .leading, spacing: 6) {
@@ -160,11 +178,10 @@ private struct HistoryCard: View {
                     Image(systemName: item.isImage ? "photo" : "text.alignleft")
                     if model.presented { HistoryAgeLabel(copied: item.date) }
                     Spacer()
-                    if selected { Image(systemName: "return").foregroundColor(.accentColor) }
+                    if selected { Image(systemName: "return").foregroundColor(scheme == .dark ? .white : .blue) }
                 }.font(.system(size: 11)).foregroundColor(.secondary).padding(.horizontal, 4)
             }.padding(8).frame(width: 155, height: 120)
-            .background(RoundedRectangle(cornerRadius: 12).fill(scheme == .dark ? Color.white.opacity(0.08) : Color.white))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected || over ? Color.accentColor : Color.secondary.opacity(0.2), lineWidth: 1.2))
+            .background(cardBackground)
             .contentShape(Rectangle())
         }
         .overlay(alignment: .topTrailing) {

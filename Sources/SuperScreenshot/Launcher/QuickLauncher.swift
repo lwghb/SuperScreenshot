@@ -329,6 +329,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         presented = true
         let p = preparedPanel(in: visible)
         p.delegate = self
+        (p.contentView as? LauncherSurface)?.setActive(true)
         p.makeKeyAndOrderFront(nil)
         if enabled { p.focusSearch() }
         if enabled { scanIfNeeded() }
@@ -344,6 +345,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         let w = min(704, visible.width - 20)
         let h = min(300, visible.height - 20)
         let frame = CGRect(x: (visible.midX - w/2).rounded(), y: (visible.minY + (visible.height-h)*0.64).rounded(), width: w, height: h)
+            .insetBy(dx: -LauncherSurface.inset, dy: -LauncherSurface.inset)
         if let panel, panel.frame.size == frame.size {
             if panel.frame.origin != frame.origin { panel.setFrameOrigin(frame.origin) }
             return panel
@@ -353,7 +355,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         p.level = .floating
         p.isOpaque = false
         p.backgroundColor = .clear
-        p.hasShadow = true
+        p.hasShadow = false
         p.animationBehavior = .none
         p.hidesOnDeactivate = false
         p.sharingType = .readOnly
@@ -361,7 +363,8 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         p.delegate = self
         p.launcher = self
         p.acceptsMouseMovedEvents = true
-        p.contentView = NSHostingView(rootView: LauncherView(model: self).frame(width: w, height: h))
+        let hosted = NSHostingView(rootView: LauncherView(model: self).frame(width: w, height: h))
+        p.contentView = LauncherSurface(content: hosted, size: frame.size)
         panel = p
         p.contentView?.layoutSubtreeIfNeeded()
         return p
@@ -374,7 +377,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     static func snapshotCandidates(_ windows: [NSWindow]) -> [WindowCandidate] {
-        windows.filter { $0.sharingType != .none }.map { WindowCandidate(frame: $0.frame) }
+        windows.filter { $0.sharingType != .none }.map { WindowCandidate(frame: ($0 as? LauncherPanel)?.bodyFrame ?? $0.frame) }
     }
 
     func hide() {
@@ -384,6 +387,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         cancelPreview()
         panel?.delegate = nil
         panel?.wheel.stop()
+        (panel?.contentView as? LauncherSurface)?.setActive(false)
         panel?.orderOut(nil)
         panel?.endEditing(for: nil)
         if !committedQuery.isEmpty { committedQuery = "" }
@@ -457,7 +461,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
                 guard !Task.isCancelled, self.hovered == entry.id, let panel = self.panel,
                       let screen = panel.screen else { return }
                 let frame = PreviewPlacement.frame(image: CGSize(width: image.width, height: image.height),
-                    scale: screen.backingScaleFactor, panel: panel.frame, visible: screen.visibleFrame)
+                    scale: screen.backingScaleFactor, panel: panel.bodyFrame, visible: screen.visibleFrame)
                 let pop = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
                 pop.level = .floating
                 pop.isOpaque = false
@@ -503,6 +507,10 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
 
 final class LauncherPanel: NSPanel {
     weak var launcher: QuickLauncher?
+    var bodyFrame: CGRect {
+        frame.insetBy(dx: LauncherSurface.inset, dy: LauncherSurface.inset)
+    }
+
     let wheel = HistoryWheel()
     private weak var observedStorage: NSTextStorage?
 
@@ -547,6 +555,11 @@ final class LauncherPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     override func sendEvent(_ event: NSEvent) {
+        if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type),
+           !bodyFrame.contains(convertPoint(toScreen: event.locationInWindow)) {
+            launcher?.hide()
+            return
+        }
         if event.type == .scrollWheel, let launcher {
             launcher.cancelPreview()
             if !launcher.settings, !launcher.searching, !launcher.history.isEmpty,
