@@ -4,8 +4,6 @@ import AppKit
 struct LauncherView: View {
     @ObservedObject var model: QuickLauncher
     @FocusState private var focused: Bool
-    // Never feed provisional IME text back into the SwiftUI field.
-    @State private var committedQuery = ""
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -18,6 +16,7 @@ struct LauncherView: View {
         .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 21, style: .continuous).stroke(Color.primary.opacity(0.11)))
         .onAppear { if !model.settings { DispatchQueue.main.async { focused = true } } }
+        .onChange(of: model.presented) { shown in if shown && !model.settings { focused = true } }
         .onChange(of: model.settings) { if !$0 { focused = true } }
     }
 
@@ -25,8 +24,7 @@ struct LauncherView: View {
         VStack(spacing: 0) {
             HStack(spacing: 14) {
                 Image(systemName: "magnifyingglass").foregroundColor(.secondary).font(.system(size: 22))
-                TextField(L("搜索应用…"), text: $committedQuery)
-                    .onChange(of: committedQuery) { model.query = $0 }
+                TextField(L("搜索应用…"), text: $model.committedQuery)
                     .textFieldStyle(.plain).font(.system(size: 21)).focused($focused)
                 Button {
                     model.cancelPreview()
@@ -89,6 +87,8 @@ struct LauncherView: View {
                         }.padding(.horizontal, 24)
                     }.onChange(of: model.selection) { index in
                         if model.history.indices.contains(index) { scroll.scrollTo(model.history[index].id) }
+                    }.onChange(of: model.presented) { shown in
+                        if shown, let first = model.history.first { scroll.scrollTo(first.id, anchor: .leading) }
                     }.onChange(of: model.history.first) { first in
                         if let first { scroll.scrollTo(first.id, anchor: .leading) }
                     }
@@ -158,7 +158,7 @@ private struct HistoryCard: View {
                 }.frame(height: 76).clipShape(RoundedRectangle(cornerRadius: 8))
                 HStack(spacing: 6) {
                     Image(systemName: item.isImage ? "photo" : "text.alignleft")
-                    Text(item.date, style: .relative).lineLimit(1)
+                    if model.presented { HistoryAgeLabel(copied: item.date) }
                     Spacer()
                     if selected { Image(systemName: "return").foregroundColor(.accentColor) }
                 }.font(.system(size: 11)).foregroundColor(.secondary).padding(.horizontal, 4)

@@ -3,9 +3,15 @@ import SwiftUI
 
 @MainActor
 final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
+    @Published private(set) var presented = false
+    // Keep provisional IME text out of the field binding.
+    @Published var committedQuery = "" {
+        didSet { if query != committedQuery { query = committedQuery } }
+    }
     @Published var query = "" {
         didSet {
             guard oldValue != query else { return }
+            panel?.wheel.stop()
             cancelPreview()
             selection = 0
             refreshResults()
@@ -61,6 +67,13 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         }
         enabled = preferences.bool(forKey: Self.enabledKey)
         bindShortcut()
+        if enabled {
+            scanIfNeeded()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
+                guard let self, enabled, !suspended, panel == nil, canShow(), let screen = NSScreen.main else { return }
+                _ = preparedPanel(in: screen.visibleFrame)
+            }
+        }
         if preferences.bool(forKey: Self.historyKey) { setRecording(true) }
         if preferences.bool(forKey: "launcher.historyUsed") { reload() }
     }
@@ -207,6 +220,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
 
     private func update(_ items: [HistoryEntry]) {
         if items != history {
+            panel?.wheel.stop()
             cancelPreview()
             if !searching { selection = 0 }
             history = items
@@ -261,20 +275,34 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
 
     var searching: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    private func refreshResults() {
+    private func refreshResults(preserveSelection: Bool = false) {
+        let previous = preserveSelection && selection > 0 && results.indices.contains(selection)
+            ? results[selection].url : nil
         results = searching ? AppCatalog.matches(query, in: apps) : []
+        if preserveSelection {
+            selection = previous.flatMap { url in results.firstIndex { $0.url == url } } ?? 0
+        }
     }
 
     private func scanIfNeeded() {
         guard !indexing, Date().timeIntervalSince(lastScan) > 30 else { return }
         indexing = true
         Task {
-            let list = await Task.detached(priority: .utility) { AppCatalog.scan() }.value
+            let initial = apps.isEmpty
+            let list = await Task.detached(priority: .utility) { [weak self] in
+                AppCatalog.scan { partial in
+                    guard initial else { return }
+                    DispatchQueue.main.async { [weak self] in
+                        guard let self, indexing, apps.count < partial.count else { return }
+                        apps = partial
+                        if searching { refreshResults(preserveSelection: true) }
+                    }
+                }
+            }.value
             apps = list
             lastScan = Date()
             indexing = false
-            selection = 0
-            refreshResults()
+            if searching { refreshResults(preserveSelection: true) }
         }
     }
 
@@ -294,16 +322,33 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     func toggle() {
         if panel?.isVisible == true { hide(); return }
         guard canShow(), NSApp.modalWindow == nil else { return }
-        query = ""
-        selection = 0
-        settings = !enabled
-        poll()
-        if preferences.bool(forKey: "launcher.historyUsed") { reload() }
+        if selection != 0 { selection = 0 }
+        if settings == enabled { settings = !enabled }
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         guard let visible = screen?.visibleFrame else { return }
+        presented = true
+        let p = preparedPanel(in: visible)
+        p.delegate = self
+        p.makeKeyAndOrderFront(nil)
+        if enabled { p.focusSearch() }
+        if enabled { scanIfNeeded() }
+        let token = session
+        DispatchQueue.main.async { [weak self] in
+            guard let self, session == token, panel?.isVisible == true else { return }
+            poll()
+            if preferences.bool(forKey: "launcher.historyUsed") { reload() }
+        }
+    }
+
+    func preparedPanel(in visible: CGRect) -> LauncherPanel {
         let w = min(704, visible.width - 20)
         let h = min(300, visible.height - 20)
         let frame = CGRect(x: (visible.midX - w/2).rounded(), y: (visible.minY + (visible.height-h)*0.64).rounded(), width: w, height: h)
+        if let panel, panel.frame.size == frame.size {
+            if panel.frame.origin != frame.origin { panel.setFrameOrigin(frame.origin) }
+            return panel
+        }
+        panel?.contentView = nil
         let p = LauncherPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.level = .floating
         p.isOpaque = false
@@ -318,8 +363,8 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
         p.acceptsMouseMovedEvents = true
         p.contentView = NSHostingView(rootView: LauncherView(model: self).frame(width: w, height: h))
         panel = p
-        p.makeKeyAndOrderFront(nil)
-        if enabled { scanIfNeeded() }
+        p.contentView?.layoutSubtreeIfNeeded()
+        return p
     }
 
     var captureRequested: (() -> Void)?
@@ -333,15 +378,21 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func hide() {
+        if presented { presented = false }
         session += 1
         cancelRecordingKey()
         cancelPreview()
         panel?.delegate = nil
+        panel?.wheel.stop()
         panel?.orderOut(nil)
-        panel?.contentView = nil
-        panel = nil
-        query = ""
-        settings = false
+        panel?.endEditing(for: nil)
+        if !committedQuery.isEmpty { committedQuery = "" }
+        if !query.isEmpty { query = "" }
+        if settings { settings = false }
+        if !enabled || suspended {
+            panel?.contentView = nil
+            panel = nil
+        }
     }
 
     func windowDidResignKey(_ notification: Notification) {
@@ -378,6 +429,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
             if searching { open(results[selection]) } else { restore(history[selection]) }
         case 123, 124, 125, 126:
             guard searching ? event.keyCode >= 125 : event.keyCode < 125 else { return false }
+            panel?.wheel.stop()
             let delta = event.keyCode == 123 || event.keyCode == 126 ? -1 : 1
             selection = min(count - 1, max(0, selection + delta))
             cancelPreview()
@@ -451,7 +503,20 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
 
 final class LauncherPanel: NSPanel {
     weak var launcher: QuickLauncher?
+    let wheel = HistoryWheel()
     private weak var observedStorage: NSTextStorage?
+
+    func focusSearch() {
+        guard !(firstResponder is NSTextView), let contentView else { return }
+        func field(in view: NSView) -> NSTextField? {
+            if let input = view as? NSTextField, input.isEditable { return input }
+            for child in view.subviews {
+                if let input = field(in: child) { return input }
+            }
+            return nil
+        }
+        if let input = field(in: contentView) { _ = makeFirstResponder(input) }
+    }
 
     override func makeFirstResponder(_ responder: NSResponder?) -> Bool {
         let result = super.makeFirstResponder(responder)
@@ -482,7 +547,14 @@ final class LauncherPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     override func sendEvent(_ event: NSEvent) {
-        if event.type == .scrollWheel { launcher?.cancelPreview() }
+        if event.type == .scrollWheel, let launcher {
+            launcher.cancelPreview()
+            if !launcher.settings, !launcher.searching, !launcher.history.isEmpty,
+               let hit = contentView?.hitTest(event.locationInWindow),
+               let view = (hit as? NSScrollView) ?? hit.enclosingScrollView,
+               wheel.move(view, x: event.scrollingDeltaX, y: event.scrollingDeltaY,
+                          precise: event.hasPreciseScrollingDeltas) { return }
+        }
         if event.type == .keyDown, launcher?.handleCaptureKey(event) == true { return }
         if event.type == .keyDown, (firstResponder as? NSTextView)?.hasMarkedText() != true,
            launcher?.handleKey(event) == true { return }

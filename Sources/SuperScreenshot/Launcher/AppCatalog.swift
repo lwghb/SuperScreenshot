@@ -98,13 +98,22 @@ enum AppCatalog {
         }
         // The active copy may be running from a build folder or Downloads.
         if roots == nil, Bundle.main.bundleURL.pathExtension == "app" { add(Bundle.main.bundleURL) }
-        for directory in directories {
+        // Visit top-level apps first. Do not sort unrelated files in developer toolchains.
+        let keys: Set<URLResourceKey> = [.isPackageKey, .isDirectoryKey, .isAliasFileKey, .isSymbolicLinkKey]
+        var pending = directories
+        var index = 0
+        while index < pending.count {
+            let directory = pending[index]
+            index += 1
             if directory.pathExtension.lowercased() == "app" { add(directory); continue }
-            guard let iterator = FileManager.default.enumerator(at: directory, includingPropertiesForKeys: [.isAliasFileKey, .isSymbolicLinkKey], options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { continue }
-            let entries = iterator.compactMap { $0 as? URL }.sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+            guard let entries = try? FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles
+            ) else { continue }
             for url in entries {
-                let properties = try? url.resourceValues(forKeys: [.isAliasFileKey, .isSymbolicLinkKey])
-                if url.pathExtension.lowercased() == "app" || properties?.isAliasFile == true || properties?.isSymbolicLink == true { add(url) }
+                if url.pathExtension.lowercased() == "app" { add(url); continue }
+                guard let flags = try? url.resourceValues(forKeys: keys) else { continue }
+                if flags.isAliasFile == true || flags.isSymbolicLink == true { add(url) }
+                else if flags.isDirectory == true && flags.isPackage != true { pending.append(url) }
             }
         }
         return result.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
