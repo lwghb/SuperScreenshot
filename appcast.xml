@@ -6,6 +6,17 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>SuperScreenshot</title>
         <item>
+            <title>2.0.112</title>
+            <pubDate>Thu, 31 Dec 2026 21:02:42 +0800</pubDate>
+            <link>https://github.com/lwghb/SuperScreenshot</link>
+            <sparkle:version>319</sparkle:version>
+            <sparkle:shortVersionString>2.0.112</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[快捷启动新增本地计算器，直接输入算式即可查看结果，按回车或点击结果即可复制并收起窗口。支持四则运算、括号、百分比、乘方和全角输入。算式不完整或除数为零时会显示提示，保留原有剪贴板内容。
+]]></description>
+            <enclosure url="https://github.com/lwghb/SuperScreenshot/releases/download/v2.0.112/SuperScreenshot-v2.0.112-Universal.zip" length="5170471" type="application/octet-stream" sparkle:edSignature="ODNIL2v1oGHcbfM5TqMdQDFCsLLp0gr159rbnIpgmWRV3PpQBb+XEYYKdSEw1ka7037RK7ejRpugXQG9hj2vAw=="/>
+        </item>
+        <item>
             <title>2.0.111</title>
             <pubDate>Wed, 30 Dec 2026 20:17:20 +0800</pubDate>
             <link>https://github.com/lwghb/SuperScreenshot</link>
@@ -145,6 +156,6 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: SZQYEh1UzNbrv7UkUH5NKkwzoVCvytV5Vwx68t8m1gDafs2yEpE8hJ2Mm7EHeyHSFQ/0ab4Lycn6LL48yQsHCw==
-length: 12658
+edSignature: oG74wxMJKEzu7k6vgEwuPkkGWWE/OUYU7LlGMISguiSNjUYrSUrHtfxA/NeHbwqtYqGHCsHDT6nIzMetnW7HBg==
+length: 13712
 -->
