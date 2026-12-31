@@ -63,11 +63,13 @@ struct LauncherView: View {
             if let command = model.command {
                 HStack(spacing: 0) {
                     Button { model.executeCommand(command) } label: {
-                        Label { Text(command.title) } icon: { command.icon }
+                        Label {
+                            Text(command.title).lineLimit(2).minimumScaleFactor(0.7)
+                        } icon: { command.icon }
                             .font(.system(size: 16, weight: .medium))
                             .padding(.horizontal, 20).frame(maxWidth: .infinity, alignment: .leading)
                             .frame(height: 54).contentShape(Rectangle())
-                    }
+                    }.disabled(!command.actionable)
                     if case .chat = command { ChatOptionButtons().padding(.trailing, 14) }
                 }
                 .background(RoundedRectangle(cornerRadius: 11).fill(Color.accentColor.opacity(0.18)))
@@ -96,8 +98,10 @@ struct LauncherView: View {
                     Text(model.searching ? "↓" : "→").keyBadge()
                     Text(L("选择")).padding(.trailing, 10)
                 }
-                Text("↵").keyBadge()
-                Text(model.command?.action ?? (model.searching ? L("打开") : L("复制并收起")))
+                if model.command?.actionable != false {
+                    Text("↵").keyBadge()
+                    Text(model.command?.action ?? (model.searching ? L("打开") : L("复制并收起")))
+                }
             }
         }.font(.system(size: 12)).foregroundColor(.secondary).padding(.horizontal, 22).frame(height: 44)
     }
@@ -295,24 +299,37 @@ struct LauncherDragArea: NSViewRepresentable {
 private extension QuickCommand {
     var title: String {
         switch self {
+        case .calculation(.value(let value)): value
+        case .calculation(.invalid): L("请输入完整有效的算式")
+        case .calculation(.divisionByZero): L("不能除以零")
         case .movie: L("豆瓣评分")
         case .chat(let prompt): prompt.isEmpty ? L("打开 DeepSeek 问答") : L("发送给 DeepSeek")
         case .web(let url): LF("在浏览器打开 %@", url.host ?? "")
         }
     }
+    var actionable: Bool {
+        if case .calculation(.value) = self { return true }
+        if case .calculation = self { return false }
+        return true
+    }
     var keywordHint: String {
         switch self {
+        case .calculation: L("计算器")
         case .web: L("网页搜索")
         case .movie: L("豆瓣评分")
         case .chat: "DeepSeek"
         }
     }
     var action: String {
+        if case .calculation = self { return L("复制并收起") }
         if case .chat(let prompt) = self, !prompt.isEmpty { return L("发送") }
         return L("打开")
     }
     @ViewBuilder var icon: some View {
         switch self {
+        case .calculation:
+            Image(systemName: actionable ? "equal.circle.fill" : "exclamationmark.circle")
+                .font(.system(size: 23)).foregroundColor(actionable ? .accentColor : .orange)
         case .movie: LauncherIcon(brand: .douban, size: 26)
         case .chat: LauncherIcon(brand: .deepSeek, size: 32)
         case .web(let url):

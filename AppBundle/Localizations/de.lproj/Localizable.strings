@@ -215,6 +215,9 @@
 "百度" = "Baidu";
 "深度思考" = "Tiefes Nachdenken";
 "下载表格 (CSV)" = "Tabelle herunterladen (CSV)";
+"计算器" = "Rechner";
+"请输入完整有效的算式" = "Gültigen Ausdruck eingeben";
+"不能除以零" = "Division durch null ist nicht möglich";
 "联网搜索" = "Websuche";
 "问答历史" = "Chatverlauf";
 "确认清空" = "Löschen bestätigen";

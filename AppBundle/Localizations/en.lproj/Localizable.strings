@@ -215,6 +215,9 @@
 "百度" = "Baidu";
 "深度思考" = "Deep Thinking";
 "下载表格 (CSV)" = "Download table (CSV)";
+"计算器" = "Calculator";
+"请输入完整有效的算式" = "Enter a complete, valid expression";
+"不能除以零" = "Cannot divide by zero";
 "联网搜索" = "Web search";
 "问答历史" = "Chat history";
 "确认清空" = "Confirm clear";

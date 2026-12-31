@@ -15,6 +15,7 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
     @Published var query = "" {
         didSet {
             guard oldValue != query else { return }
+            command = QuickCommand.parse(query, engines: engines)
             if case .movie(let text) = command, !text.isEmpty, movies != nil {
                 movies?.stop()
                 movies = nil
@@ -69,18 +70,27 @@ final class QuickLauncher: NSObject, ObservableObject, NSWindowDelegate {
 
     var configureDeepSeek: (() -> Void)?
     var openWeb: (URL) -> Bool = { NSWorkspace.shared.open($0) }
-    var command: QuickCommand? { QuickCommand.parse(query, engines: engines) }
+    private(set) var command: QuickCommand?
 
     func saveEngines(_ list: [WebEngine]) {
         guard let data = try? JSONEncoder().encode(list) else { return }
         preferences.set(data, forKey: "launcher.engines")
         engines = list
+        command = QuickCommand.parse(query, engines: engines)
         selection = 0
         refreshResults()
     }
 
     func executeCommand(_ command: QuickCommand) {
         switch command {
+        case .calculation(let calculation):
+            guard case .value(let result) = calculation else { return }
+            board.clearContents()
+            guard board.setString(result, forType: .string) else {
+                errorText = L("剪贴板历史操作失败")
+                return
+            }
+            hide()
         case .web(let url):
             if openWeb(url) { hide() } else { errorText = L("无法打开网页") }
         case .movie(let title):

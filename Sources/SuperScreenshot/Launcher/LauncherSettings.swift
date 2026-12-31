@@ -75,12 +75,12 @@ struct LauncherSettings: View {
                        value: Binding(get: { model.recording }, set: { model.setRecording($0) }))
                 .background(surface)
             HStack(spacing: 16) {
-                ForEach(["bd", "gg", "ds", "db"], id: \.self) { key in
+                ForEach(["bd", "gg", "ds", "db", "="], id: \.self) { key in
                     HStack(spacing: 6) {
                         Text(verbatim: key).font(.system(size: 12, weight: .semibold, design: .monospaced))
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.08)))
-                        Text(verbatim: ["bd": L("百度"), "gg": "Google", "ds": "DeepSeek", "db": L("豆瓣评分")][key] ?? "")
+                        Text(verbatim: ["bd": L("百度"), "gg": "Google", "ds": "DeepSeek", "db": L("豆瓣评分"), "=": L("计算器")][key] ?? "")
                     }
                 }
             }.font(.system(size: 12)).foregroundColor(.secondary).frame(height: 42)

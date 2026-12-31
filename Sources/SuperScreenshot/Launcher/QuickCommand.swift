@@ -30,11 +30,15 @@ struct WebEngine: Codable, Equatable, Identifiable {
 }
 
 enum QuickCommand: Equatable {
+    case calculation(QuickCalculation)
     case web(URL)
     case chat(String)
     case movie(String)
 
     static func parse(_ input: String, engines: [WebEngine]) -> Self? {
+        if let calculation = QuickCalculation.parse(input.trimmingCharacters(in: .whitespacesAndNewlines)) {
+            return .calculation(calculation)
+        }
         let parts = input.split(maxSplits: 1, whereSeparator: { $0.isWhitespace })
         guard let first = parts.first else { return nil }
         let key = first.lowercased()

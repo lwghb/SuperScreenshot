@@ -46,6 +46,8 @@ A lightweight, native, and local-first screenshot, screen recording, and annotat
 
 #### 网页搜索与问答
 
+在快捷框直接输入算式即可本地计算，例如 `(120+80)×15%` 得到 `30`，`2^3` 得到 `8`。按回车或点击结果复制并收起。支持用 `=` 开头，单独输入数字仍搜索应用。
+
 在快捷框输入命令，按回车执行。输入 `bd 天气` 或 `gg SwiftUI` 用默认浏览器搜索，单独输入 `bd` 或 `gg` 打开对应首页。百度、Google、豆瓣和 DeepSeek 命令均显示品牌图标。齿轮 → 网页搜索可设置自定义指令，例如关键词 `wk` 和网址 `https://zh.wikipedia.org/w/index.php?search={query}`。
 
 输入 `ds 如何整理笔记` 并回车，DeepSeek 在原快捷窗口内回答。命令行右侧和问答区顶部可分别开关深度思考、联网搜索，默认关闭并记住选择。联网使用 Flash，由模型按需搜索。回答中的 Markdown 表格按列显示，行列间均有分隔线，快捷窗随内容平滑扩展，超宽表格可左右滚动，复制保留原文。鼠标悬停表格时，点击右上角下载按钮即可将该表保存为 CSV 到系统「下载」文件夹。单独输入 `ds` 可展开空白问答区。命令入口、问答区和历史页均显示 DeepSeek 鲸鱼图标。底部继续追问，Shift+回车换行。翻译设置中配置 DeepSeek 官方 API Key。只在主动发送后提交问题与本轮对话上下文，修改顶部查询或关闭面板会停止生成。齿轮 → 问答历史可恢复对话继续追问、删除单条记录或确认清空。对话以未另加密的文件保存在本机，不保存未发送的草稿。
@@ -101,6 +103,8 @@ Enable Quick Launcher from the menu bar. A checkmark indicates it is enabled. Th
 Clipboard history is separately opt-in. Use the mouse wheel over history to scroll horizontally. Hover over images to preview and click to copy. Seconds are hidden after the first minute. Up to 60 items are stored locally for up to 7 days (100 MiB total). Pausing keeps existing entries. History has no additional encryption and may include unmarked sensitive data.
 
 #### Web search and chat
+
+Type an expression like `(120+80)*15%` or `2^3` for an instant local result. Press Return or click to copy and close. A leading `=` is optional.
 
 Press Return after `bd weather` or `gg SwiftUI` to search in the default browser. Use `bd` or `gg` alone to open the corresponding homepage. Built-in commands show brand icons. DeepSeek tables show row and column dividers, expand the panel smoothly and scroll horizontally when needed. Hover over a table and click the download arrow to save that table as CSV in Downloads. Copy keeps the original Markdown. Use the gear → Web search to add a keyword and an HTTPS URL containing `{query}`. Use `ds Explain SwiftUI` for inline DeepSeek answers. The DeepSeek whale identifies the command, chat and history views. Toggle Deep Thinking and Web search independently on the command row or chat header. Both start off and remember your choices. Search uses Flash and runs at the model’s discretion. Enter sends a follow-up and Shift+Enter inserts a line break. Set the DeepSeek API key in Translation Settings. Only submitted text and completed turns are sent. Editing the search or hiding the panel stops generation. Open the gear → Chat history to resume, delete or clear local conversations. Files have no additional encryption. Unsent drafts are not saved.
 
